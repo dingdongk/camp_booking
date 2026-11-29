@@ -1,23 +1,42 @@
 import { useState } from 'react'
-import { useLoaderData, useNavigate } from 'react-router-dom'
-import { getDemoCredentials } from '../../api/auth'
-import { useFeedback } from '../../components/ui/Feedback'
-import type { DemoCredential } from '../../types/models'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { login } from '../../auth/session'
 
-export async function loader() {
-  return { creds: await getDemoCredentials() }
-}
+type Role = 'camper' | 'owner' | 'admin'
 
-const HOME: Record<DemoCredential['role'], string> = { camper: '/me', owner: '/owner', admin: '/admin' }
+// Static labels for the 3 role cards below - not account data, so this isn't mock data to remove
+// (see remove-all-mocks-master-plan.md): it never came from an API and never will.
+const ROLE_CARDS: { role: Role; name: string; ab: string; note: string; dash: string; bg: string; fg: string }[] = [
+  { role: 'camper', name: 'Camper', ab: 'CA', note: 'Discover campsites, send booking requests, review completed stays.', dash: 'Camper dashboard', bg: '#EFE3D4', fg: '#7A5230' },
+  { role: 'owner', name: 'Campsite owner', ab: 'OW', note: 'Manage campsites, availability, booking requests and verification.', dash: 'Owner dashboard', bg: '#DCEBE2', fg: '#13412E' },
+  { role: 'admin', name: 'Administrator', ab: 'AD', note: 'Manage users, listings, verification, reports and announcements.', dash: 'Admin dashboard', bg: '#DEEAF2', fg: '#1A587F' },
+]
 
-// Static UI: "Log in" is not wired to Supabase yet; "Sign in now" only opens the role's dashboard.
+const HOME: Record<Role, string> = { camper: '/me', owner: '/owner', admin: '/admin' }
+
 export default function LoginPage() {
-  const { creds } = useLoaderData<typeof loader>()
   const navigate = useNavigate()
-  const { notConnected } = useFeedback()
-  const [role, setRole] = useState<DemoCredential['role'] | null>(null)
+  const [params] = useSearchParams()
+  const [role, setRole] = useState<Role | null>(null)
   const [form, setForm] = useState({ email: '', pw: '', remember: true, show: false })
-  const picked = creds.find((c) => c.role === role)
+  const [error, setError] = useState<string | null>(
+    params.get('suspended') ? 'Your account has been suspended. Please contact an administrator.' : null,
+  )
+  const [busy, setBusy] = useState(false)
+  const picked = ROLE_CARDS.find((c) => c.role === role)
+
+  async function signIn(email: string, password: string) {
+    setError(null)
+    setBusy(true)
+    try {
+      const user = await login(email, password)
+      navigate(params.get('next') || HOME[user.role])
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not sign in.')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
     <div className="wrap" style={{ maxWidth: 980 }}>
@@ -28,7 +47,7 @@ export default function LoginPage() {
             <h1 style={{ fontSize: 27 }}>{picked ? `${picked.name} login` : 'Log in to VietCamp'}</h1>
             <p className="lead" style={{ marginTop: 8 }}>{picked ? picked.note : 'Three account types, three different workspaces. Choose yours to continue.'}</p>
             <div className="grid g3" style={{ gap: 10, marginTop: 18 }}>
-              {creds.map((c) => (
+              {ROLE_CARDS.map((c) => (
                 <button key={c.role} className={role === c.role ? 'rolecard on' : 'rolecard'} onClick={() => { setRole(c.role); setForm({ ...form, email: '', pw: '' }) }}>
                   <span className="ic2" style={{ background: c.bg, color: c.fg }}>{c.ab}</span>
                   <b style={{ fontSize: 14.5 }}>{c.name}</b>
@@ -37,6 +56,7 @@ export default function LoginPage() {
               ))}
             </div>
             <div className="hr"></div>
+            {error && <div className="row" style={{ gap: 9, marginBottom: 10 }}><span className="bg er">{error}</span></div>}
             <div className="row" style={{ gap: 9 }}>
               <span className={picked ? 'bg ok' : 'bg wa'}>{picked ? `Signing in as ${picked.name}` : 'No account type selected'}</span>
               <span className="mut">{picked ? `You will land on the ${picked.dash.toLowerCase()}.` : 'Pick a card above first.'}</span>
@@ -57,33 +77,11 @@ export default function LoginPage() {
                 </label>
                 <button className="btn g s mla" style={{ marginLeft: 'auto' }} onClick={() => navigate('/forgot-password')}>Forgot password?</button>
               </div>
-              <button className="btn p w" onClick={notConnected}>Log in</button>
+              <button className="btn p w" disabled={busy} onClick={() => signIn(form.email, form.pw)}>{busy ? 'Signing in…' : 'Log in'}</button>
               <p className="mut" style={{ textAlign: 'center' }}>New to VietCamp? <button className="btn g s" onClick={() => navigate('/register')}>Create an account</button></p>
             </div>
           </div>
         </div>
-        <aside style={{ flex: '0 0 320px' }}>
-          <div className="card pad24" style={{ height: '100%', background: 'var(--forest)', borderColor: 'var(--forest)', color: '#EAF3EE' }}>
-            <h3 style={{ color: '#fff' }}>Demo credentials</h3>
-            <p style={{ marginTop: 8, color: '#C9DDD3' }}>Frontend demonstration only — no real authentication. Pick a role, then fill the form or use one-click sign-in.</p>
-            <div className="col" style={{ gap: 12, marginTop: 16 }}>
-              {creds.map((c) => (
-                <div key={c.role}>
-                  <div className="row" style={{ gap: 8 }}><b style={{ fontSize: 13.5, color: '#fff' }}>{c.name}</b><span className="mut" style={{ color: '#9FB6AA', marginLeft: 'auto' }}>{c.dash}</span></div>
-                  <div className="cred" style={{ marginTop: 6, background: '#17402F', borderColor: '#2E5445', color: '#D9E7DF' }}>
-                    <span>{c.email}</span><span>{c.pw}</span>
-                  </div>
-                  <div className="row" style={{ gap: 8, marginTop: 7 }}>
-                    <button className="btn s" onClick={() => { setRole(c.role); setForm({ ...form, email: c.email, pw: c.pw }) }}>Fill the form</button>
-                    <button className="btn a s" onClick={() => navigate(HOME[c.role])}>Sign in now</button>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="hr" style={{ background: '#2E5445' }}></div>
-            <p className="mut" style={{ color: '#9FB6AA' }}>Wrong credentials show an error. Each role lands on its own dashboard with its own navigation.</p>
-          </div>
-        </aside>
       </div>
     </div>
   )

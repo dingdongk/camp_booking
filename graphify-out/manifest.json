@@ -1,0 +1,822 @@
+{
+  "ai/app/__init__.py": {
+    "mtime": 1795373208.037718,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "ai/app/agent.py": {
+    "mtime": 1795373208.042689,
+    "ast_hash": "9d67a569b36650429cb270c521ef4676",
+    "semantic_hash": "9d67a569b36650429cb270c521ef4676"
+  },
+  "ai/app/main.py": {
+    "mtime": 1795892453.4579642,
+    "ast_hash": "e880de406c2fa4315b3a5a7f14d6fbbf",
+    "semantic_hash": "e880de406c2fa4315b3a5a7f14d6fbbf"
+  },
+  "ai/app/runner.py": {
+    "mtime": 1795373208.0457249,
+    "ast_hash": "5900f00b9740ab62a8918cc16613fe12",
+    "semantic_hash": "5900f00b9740ab62a8918cc16613fe12"
+  },
+  "ai/app/schemas.py": {
+    "mtime": 1795373208.047734,
+    "ast_hash": "577b5e4ae1eab62c0d43c5d6312598d1",
+    "semantic_hash": "577b5e4ae1eab62c0d43c5d6312598d1"
+  },
+  "ai/app/tools.py": {
+    "mtime": 1795893055.7251754,
+    "ast_hash": "e32ff377028a372ef4eb3a3a8bb28b3a",
+    "semantic_hash": "e32ff377028a372ef4eb3a3a8bb28b3a"
+  },
+  "ai/pyproject.toml": {
+    "mtime": 1795373208.0361946,
+    "ast_hash": "d23d6d62b89385ab4c1bdb51096a5f6b",
+    "semantic_hash": "d23d6d62b89385ab4c1bdb51096a5f6b"
+  },
+  "ai/tests/test_health.py": {
+    "mtime": 1795373208.0526109,
+    "ast_hash": "af41b61fb2ca9c623b7a8ccce3750ba7",
+    "semantic_hash": "af41b61fb2ca9c623b7a8ccce3750ba7"
+  },
+  "backend/cleanupuser.mjs": {
+    "mtime": 1795542189.5225985,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "backend/countrows.mjs": {
+    "mtime": 1795541947.381492,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "backend/deletetestuser.mjs": {
+    "mtime": 1795542599.253676,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "backend/package.json": {
+    "mtime": 1795537655.7448769,
+    "ast_hash": "4ea4fba75a0b2157bb4f363e938806bb",
+    "semantic_hash": "4ea4fba75a0b2157bb4f363e938806bb"
+  },
+  "backend/src/app.ts": {
+    "mtime": 1795892364.4728646,
+    "ast_hash": "a6d92bf96d03b81d02d0597fb539b3ff",
+    "semantic_hash": "a6d92bf96d03b81d02d0597fb539b3ff"
+  },
+  "backend/src/config/env.ts": {
+    "mtime": 1795540813.354229,
+    "ast_hash": "97f5afb387dd5be1bd24b126f2886995",
+    "semantic_hash": "97f5afb387dd5be1bd24b126f2886995"
+  },
+  "backend/src/db/pool.ts": {
+    "mtime": 1795525748.8881989,
+    "ast_hash": "2c45d6d7702e5d93949f5cbea88f1744",
+    "semantic_hash": "2c45d6d7702e5d93949f5cbea88f1744"
+  },
+  "backend/src/db/tx.ts": {
+    "mtime": 1795884885.3270621,
+    "ast_hash": "fc4522e773a70e00a3055cb0c6aef3a5",
+    "semantic_hash": "fc4522e773a70e00a3055cb0c6aef3a5"
+  },
+  "backend/src/docs/openapi.ts": {
+    "mtime": 1795887102.121562,
+    "ast_hash": "08e7f1f9f1c76c6426472225057b59c5",
+    "semantic_hash": "08e7f1f9f1c76c6426472225057b59c5"
+  },
+  "backend/src/jobs/closeFinishedBookings.ts": {
+    "mtime": 1795815212.7257278,
+    "ast_hash": "bf98c692f366ae1813a3b2969a8bf0b4",
+    "semantic_hash": "bf98c692f366ae1813a3b2969a8bf0b4"
+  },
+  "backend/src/middleware/auth.ts": {
+    "mtime": 1795815212.7236953,
+    "ast_hash": "5472ab261592081f95ecf40461b0338b",
+    "semantic_hash": "5472ab261592081f95ecf40461b0338b"
+  },
+  "backend/src/middleware/errorHandler.ts": {
+    "mtime": 1795892659.0431228,
+    "ast_hash": "dba2636ba610f2446f29742977164052",
+    "semantic_hash": "dba2636ba610f2446f29742977164052"
+  },
+  "backend/src/middleware/requireRole.ts": {
+    "mtime": 1795516004.6300173,
+    "ast_hash": "2bb5a8322d78ebe19d21b98550e23374",
+    "semantic_hash": "2bb5a8322d78ebe19d21b98550e23374"
+  },
+  "backend/src/middleware/validate.ts": {
+    "mtime": 1795515951.6100926,
+    "ast_hash": "bba80e893f33b8f504b753aca7576cbb",
+    "semantic_hash": "bba80e893f33b8f504b753aca7576cbb"
+  },
+  "backend/src/modules/auth/routes.ts": {
+    "mtime": 1795535919.0940628,
+    "ast_hash": "36b57c1a8bef1db8b6bb55138b19161d",
+    "semantic_hash": "36b57c1a8bef1db8b6bb55138b19161d"
+  },
+  "backend/src/modules/auth/schemas.ts": {
+    "mtime": 1795535900.057235,
+    "ast_hash": "846df4b5ff7bf6c5ab0de59555bfd923",
+    "semantic_hash": "846df4b5ff7bf6c5ab0de59555bfd923"
+  },
+  "backend/src/modules/auth/service.ts": {
+    "mtime": 1795540078.4313173,
+    "ast_hash": "78a6977d2c4ffbf6a597b8997cd01e38",
+    "semantic_hash": "78a6977d2c4ffbf6a597b8997cd01e38"
+  },
+  "backend/src/modules/bookings/capacity.ts": {
+    "mtime": 1795519176.8247135,
+    "ast_hash": "c102c54226f19b88f5e9eb44370dd603",
+    "semantic_hash": "c102c54226f19b88f5e9eb44370dd603"
+  },
+  "backend/src/modules/bookings/rules.ts": {
+    "mtime": 1795519171.003109,
+    "ast_hash": "2b850461b053d8f427c87e23756c210f",
+    "semantic_hash": "2b850461b053d8f427c87e23756c210f"
+  },
+  "backend/src/routes.ts": {
+    "mtime": 1795856662.9866521,
+    "ast_hash": "badafa49ccca0ea7b37ccfc4cf049332",
+    "semantic_hash": "badafa49ccca0ea7b37ccfc4cf049332"
+  },
+  "backend/src/server.ts": {
+    "mtime": 1795892365.4205718,
+    "ast_hash": "9412b4b89f6841315745d1551e0b45bd",
+    "semantic_hash": "9412b4b89f6841315745d1551e0b45bd"
+  },
+  "backend/src/types/express.d.ts": {
+    "mtime": 1795892364.945946,
+    "ast_hash": "33202051277dc362078ad77622b90401",
+    "semantic_hash": "33202051277dc362078ad77622b90401"
+  },
+  "backend/src/utils/errors.ts": {
+    "mtime": 1795515902.5634575,
+    "ast_hash": "073b60c8908a73e57796cef745aa23cd",
+    "semantic_hash": "073b60c8908a73e57796cef745aa23cd"
+  },
+  "backend/tests/auth.test.ts": {
+    "mtime": 1795543874.3203251,
+    "ast_hash": "e53b8228ee0b8c494d59f9f41eabadfe",
+    "semantic_hash": "e53b8228ee0b8c494d59f9f41eabadfe"
+  },
+  "backend/tests/core.db.test.ts": {
+    "mtime": 1795543989.817847,
+    "ast_hash": "71f3ff053072bf6fd16bb36c228208c5",
+    "semantic_hash": "71f3ff053072bf6fd16bb36c228208c5"
+  },
+  "backend/tests/core.test.ts": {
+    "mtime": 1795540834.073138,
+    "ast_hash": "3b4851230735da4b010922eedb67e074",
+    "semantic_hash": "3b4851230735da4b010922eedb67e074"
+  },
+  "backend/tests/docs.test.ts": {
+    "mtime": 1795887319.6798983,
+    "ast_hash": "94de4c871365b8d798d898336276e983",
+    "semantic_hash": "94de4c871365b8d798d898336276e983"
+  },
+  "backend/tests/health.test.ts": {
+    "mtime": 1795373206.049775,
+    "ast_hash": "4040c8efe5bae8532e474b908ae16e3f",
+    "semantic_hash": "4040c8efe5bae8532e474b908ae16e3f"
+  },
+  "backend/tests/rules.test.ts": {
+    "mtime": 1795519203.218199,
+    "ast_hash": "743b4bffd05e7723c3f2a3adc201bff0",
+    "semantic_hash": "743b4bffd05e7723c3f2a3adc201bff0"
+  },
+  "backend/tsconfig.json": {
+    "mtime": 1795373206.0411446,
+    "ast_hash": "8513236e21981b9acf2de97f7fc899db",
+    "semantic_hash": "8513236e21981b9acf2de97f7fc899db"
+  },
+  "backend/tzcheck.mjs": {
+    "mtime": 1795525780.338698,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "backend/wipeall.mjs": {
+    "mtime": 1795542504.5880966,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "database/package.json": {
+    "mtime": 1795543702.2430077,
+    "ast_hash": "392c9cb9b8585345794d2e5b9176e4c1",
+    "semantic_hash": "392c9cb9b8585345794d2e5b9176e4c1"
+  },
+  "database/tests/schema.test.mjs": {
+    "mtime": 1795518871.985259,
+    "ast_hash": "74f270882dac4b342b75c4aa70ab1f44",
+    "semantic_hash": "74f270882dac4b342b75c4aa70ab1f44"
+  },
+  "frontend/.oxlintrc.json": {
+    "mtime": 1795368149.5432138,
+    "ast_hash": "029f4905006c1fffd96bc863e2d98d3e",
+    "semantic_hash": "029f4905006c1fffd96bc863e2d98d3e"
+  },
+  "frontend/package.json": {
+    "mtime": 1795536495.667836,
+    "ast_hash": "3cbc27924f9be8c5e230713aefcfe7e0",
+    "semantic_hash": "3cbc27924f9be8c5e230713aefcfe7e0"
+  },
+  "frontend/src/api/admin.ts": {
+    "mtime": 1795815212.7395265,
+    "ast_hash": "08d01d3063b4ff54a07478a243209004",
+    "semantic_hash": "08d01d3063b4ff54a07478a243209004"
+  },
+  "frontend/src/api/bookings.ts": {
+    "mtime": 1795690461.3971143,
+    "ast_hash": "8f1787d93fa59441dbb758ab9b681675",
+    "semantic_hash": "8f1787d93fa59441dbb758ab9b681675"
+  },
+  "frontend/src/api/campsites.ts": {
+    "mtime": 1795715477.2188509,
+    "ast_hash": "699acffe745117372cbca641800a9152",
+    "semantic_hash": "699acffe745117372cbca641800a9152"
+  },
+  "frontend/src/api/chat.ts": {
+    "mtime": 1795460339.880608,
+    "ast_hash": "fed9d812a47f8ff95b7496cf9c64ed8e",
+    "semantic_hash": "fed9d812a47f8ff95b7496cf9c64ed8e"
+  },
+  "frontend/src/api/client.ts": {
+    "mtime": 1795892402.135959,
+    "ast_hash": "368e41fe348c8025b1ff4d34bed6eac9",
+    "semantic_hash": "368e41fe348c8025b1ff4d34bed6eac9"
+  },
+  "frontend/src/api/community.ts": {
+    "mtime": 1795815212.7395265,
+    "ast_hash": "a2dcdc64a88243809be7051ead994bd1",
+    "semantic_hash": "a2dcdc64a88243809be7051ead994bd1"
+  },
+  "frontend/src/api/owner.ts": {
+    "mtime": 1795857059.911938,
+    "ast_hash": "a023c27017705403372ef3e0671e5a90",
+    "semantic_hash": "a023c27017705403372ef3e0671e5a90"
+  },
+  "frontend/src/api/profile.ts": {
+    "mtime": 1795857089.9714568,
+    "ast_hash": "9e3e2a5117f6fe5f0dcf83ee031e5996",
+    "semantic_hash": "9e3e2a5117f6fe5f0dcf83ee031e5996"
+  },
+  "frontend/src/auth/guard.ts": {
+    "mtime": 1795770182.1993146,
+    "ast_hash": "58dc2391ea45caa3acbe9b44bb667c12",
+    "semantic_hash": "58dc2391ea45caa3acbe9b44bb667c12"
+  },
+  "frontend/src/auth/session.ts": {
+    "mtime": 1795892402.582533,
+    "ast_hash": "a93042425fba3f722aa4a34bfdef8ed9",
+    "semantic_hash": "a93042425fba3f722aa4a34bfdef8ed9"
+  },
+  "frontend/src/components/booking/ReviewDialog.tsx": {
+    "mtime": 1795460339.8823533,
+    "ast_hash": "f81f521a290cfaefdfbda9693c46d1df",
+    "semantic_hash": "f81f521a290cfaefdfbda9693c46d1df"
+  },
+  "frontend/src/components/booking/Timeline.tsx": {
+    "mtime": 1795460339.8823533,
+    "ast_hash": "972359b34de2eb689229409c02a417b2",
+    "semantic_hash": "972359b34de2eb689229409c02a417b2"
+  },
+  "frontend/src/components/campsite/CampsiteCard.tsx": {
+    "mtime": 1795460339.8823533,
+    "ast_hash": "87af351758af1f8d0f0ef74b8468a9b5",
+    "semantic_hash": "87af351758af1f8d0f0ef74b8468a9b5"
+  },
+  "frontend/src/components/chat/ChatWidget.tsx": {
+    "mtime": 1795460339.8833284,
+    "ast_hash": "52ea1ccf6309f348f42878397537c7a9",
+    "semantic_hash": "52ea1ccf6309f348f42878397537c7a9"
+  },
+  "frontend/src/components/map/CampsiteMap.tsx": {
+    "mtime": 1795460339.8836598,
+    "ast_hash": "6f1eb2b26442e6b4ad9824b214371fc7",
+    "semantic_hash": "6f1eb2b26442e6b4ad9824b214371fc7"
+  },
+  "frontend/src/components/ui/Badges.tsx": {
+    "mtime": 1795460339.8841336,
+    "ast_hash": "04be1262b7b4f973e0340ff30a08a429",
+    "semantic_hash": "04be1262b7b4f973e0340ff30a08a429"
+  },
+  "frontend/src/components/ui/Feedback.tsx": {
+    "mtime": 1795776774.6217551,
+    "ast_hash": "78c89287a58342202aa67d12926b14a8",
+    "semantic_hash": "78c89287a58342202aa67d12926b14a8"
+  },
+  "frontend/src/layouts/AppShell.tsx": {
+    "mtime": 1795782959.8052075,
+    "ast_hash": "309f5babe065fa0530142f173397104c",
+    "semantic_hash": "309f5babe065fa0530142f173397104c"
+  },
+  "frontend/src/layouts/CamperLayout.tsx": {
+    "mtime": 1795815212.7307856,
+    "ast_hash": "d0f8ca1c28fd2d1e92957b7e64ab2b40",
+    "semantic_hash": "d0f8ca1c28fd2d1e92957b7e64ab2b40"
+  },
+  "frontend/src/layouts/NavButton.tsx": {
+    "mtime": 1795460339.8860044,
+    "ast_hash": "7d520adcbffdcaf0fc0f8b5835361f20",
+    "semantic_hash": "7d520adcbffdcaf0fc0f8b5835361f20"
+  },
+  "frontend/src/layouts/PublicLayout.tsx": {
+    "mtime": 1795815212.7307856,
+    "ast_hash": "d57ffba9e613f34c84e9d0cfe254fddd",
+    "semantic_hash": "d57ffba9e613f34c84e9d0cfe254fddd"
+  },
+  "frontend/src/layouts/WorkspaceLayout.tsx": {
+    "mtime": 1795815212.7307856,
+    "ast_hash": "878bf901714e351accaa0fdbc23960ee",
+    "semantic_hash": "878bf901714e351accaa0fdbc23960ee"
+  },
+  "frontend/src/main.tsx": {
+    "mtime": 1795892403.0005486,
+    "ast_hash": "ae0dece7a9373eb828c3f3beb7fc30ca",
+    "semantic_hash": "ae0dece7a9373eb828c3f3beb7fc30ca"
+  },
+  "frontend/src/pages/admin/AnnouncementsPage.tsx": {
+    "mtime": 1795460339.889156,
+    "ast_hash": "c667152af3fec944bc91ddbacdff09f4",
+    "semantic_hash": "c667152af3fec944bc91ddbacdff09f4"
+  },
+  "frontend/src/pages/admin/CampsitesPage.tsx": {
+    "mtime": 1795460339.889156,
+    "ast_hash": "5fcecc323fb6b75e828274a3824d14f8",
+    "semantic_hash": "5fcecc323fb6b75e828274a3824d14f8"
+  },
+  "frontend/src/pages/admin/DashboardPage.tsx": {
+    "mtime": 1795460339.889156,
+    "ast_hash": "d43177a94950f60280e9c2d6284c5ebc",
+    "semantic_hash": "d43177a94950f60280e9c2d6284c5ebc"
+  },
+  "frontend/src/pages/admin/ReportsPage.tsx": {
+    "mtime": 1795815212.747952,
+    "ast_hash": "3f25b380d7450c59f9279ace428e3350",
+    "semantic_hash": "3f25b380d7450c59f9279ace428e3350"
+  },
+  "frontend/src/pages/admin/ReviewModerationPage.tsx": {
+    "mtime": 1795460339.8915071,
+    "ast_hash": "6f0592c403e9eb1f1257c3b44388f391",
+    "semantic_hash": "6f0592c403e9eb1f1257c3b44388f391"
+  },
+  "frontend/src/pages/admin/UsersPage.tsx": {
+    "mtime": 1795536195.9133115,
+    "ast_hash": "3f1de591d21f087c5b21bc7e115cd99d",
+    "semantic_hash": "3f1de591d21f087c5b21bc7e115cd99d"
+  },
+  "frontend/src/pages/admin/VerificationPage.tsx": {
+    "mtime": 1795815212.744409,
+    "ast_hash": "50a5db6fac6d25159b9cf6757939b560",
+    "semantic_hash": "50a5db6fac6d25159b9cf6757939b560"
+  },
+  "frontend/src/pages/camper/BookingConfirmationPage.tsx": {
+    "mtime": 1795460339.8930464,
+    "ast_hash": "846e8c71f600b3ce6976cbeea75387b6",
+    "semantic_hash": "846e8c71f600b3ce6976cbeea75387b6"
+  },
+  "frontend/src/pages/camper/BookingDetailPage.tsx": {
+    "mtime": 1795460339.8940516,
+    "ast_hash": "315d59f140381a59b77f48d926921522",
+    "semantic_hash": "315d59f140381a59b77f48d926921522"
+  },
+  "frontend/src/pages/camper/BookingPage.tsx": {
+    "mtime": 1795460339.8940516,
+    "ast_hash": "1508522768b997f7be0cdbbda4ffc6bc",
+    "semantic_hash": "1508522768b997f7be0cdbbda4ffc6bc"
+  },
+  "frontend/src/pages/camper/DashboardPage.tsx": {
+    "mtime": 1795815212.7307856,
+    "ast_hash": "1eba80139fd606fd41b3a3b0fbfd80a9",
+    "semantic_hash": "1eba80139fd606fd41b3a3b0fbfd80a9"
+  },
+  "frontend/src/pages/camper/FavoritesPage.tsx": {
+    "mtime": 1795460339.895556,
+    "ast_hash": "560fbc8629c7636bb19007da9637d3c1",
+    "semantic_hash": "560fbc8629c7636bb19007da9637d3c1"
+  },
+  "frontend/src/pages/camper/MyBookingsPage.tsx": {
+    "mtime": 1795536153.593822,
+    "ast_hash": "336e5a2bb64196103332731b49470d6b",
+    "semantic_hash": "336e5a2bb64196103332731b49470d6b"
+  },
+  "frontend/src/pages/camper/MyReportsPage.tsx": {
+    "mtime": 1795460339.895556,
+    "ast_hash": "3f46af285e019830bffee4b6ef6cd039",
+    "semantic_hash": "3f46af285e019830bffee4b6ef6cd039"
+  },
+  "frontend/src/pages/camper/MyReviewsPage.tsx": {
+    "mtime": 1795460339.8965602,
+    "ast_hash": "326f27d0bf18ede0563a652667009639",
+    "semantic_hash": "326f27d0bf18ede0563a652667009639"
+  },
+  "frontend/src/pages/camper/ProfilePage.tsx": {
+    "mtime": 1795460339.8975668,
+    "ast_hash": "85832bd539b80d697b34221ee57eee03",
+    "semantic_hash": "85832bd539b80d697b34221ee57eee03"
+  },
+  "frontend/src/pages/owner/AvailabilityPage.tsx": {
+    "mtime": 1795770471.7941637,
+    "ast_hash": "0d10beba11823804957e9c6549e978c0",
+    "semantic_hash": "0d10beba11823804957e9c6549e978c0"
+  },
+  "frontend/src/pages/owner/BookingDetailPage.tsx": {
+    "mtime": 1795780556.711865,
+    "ast_hash": "db2e06f568eb7806a4920b7d29d2ac74",
+    "semantic_hash": "db2e06f568eb7806a4920b7d29d2ac74"
+  },
+  "frontend/src/pages/owner/BookingsPage.tsx": {
+    "mtime": 1795780547.8295333,
+    "ast_hash": "75ab5d0531bf12a59c115f1578fc0fc8",
+    "semantic_hash": "75ab5d0531bf12a59c115f1578fc0fc8"
+  },
+  "frontend/src/pages/owner/CampsiteFormPage.tsx": {
+    "mtime": 1795768717.5995786,
+    "ast_hash": "adb6b52fa4637f6c003d3b923bc2d228",
+    "semantic_hash": "adb6b52fa4637f6c003d3b923bc2d228"
+  },
+  "frontend/src/pages/owner/CheckInPage.tsx": {
+    "mtime": 1795790507.232933,
+    "ast_hash": "5d672e529eff9d09b55dcc0f6b3ea74b",
+    "semantic_hash": "5d672e529eff9d09b55dcc0f6b3ea74b"
+  },
+  "frontend/src/pages/owner/DashboardPage.tsx": {
+    "mtime": 1795852533.8280015,
+    "ast_hash": "050321c14a84f2cfe10418268f8e5003",
+    "semantic_hash": "050321c14a84f2cfe10418268f8e5003"
+  },
+  "frontend/src/pages/owner/MyCampsitesPage.tsx": {
+    "mtime": 1795768753.6687708,
+    "ast_hash": "9b238e8d58bbe0730bfec5d6b7b0a404",
+    "semantic_hash": "9b238e8d58bbe0730bfec5d6b7b0a404"
+  },
+  "frontend/src/pages/owner/ProfilePage.tsx": {
+    "mtime": 1795857733.128724,
+    "ast_hash": "47bfa4034303a5ef8969b46d5e5764ab",
+    "semantic_hash": "47bfa4034303a5ef8969b46d5e5764ab"
+  },
+  "frontend/src/pages/owner/VerificationPage.tsx": {
+    "mtime": 1795802408.865633,
+    "ast_hash": "0450f366ce124021242db96aabc77067",
+    "semantic_hash": "0450f366ce124021242db96aabc77067"
+  },
+  "frontend/src/pages/public/CampsiteDetailPage.tsx": {
+    "mtime": 1795762125.90554,
+    "ast_hash": "9284ddc48f0e3f9fcc5c758d4373547c",
+    "semantic_hash": "9284ddc48f0e3f9fcc5c758d4373547c"
+  },
+  "frontend/src/pages/public/ChatPage.tsx": {
+    "mtime": 1795460339.9035285,
+    "ast_hash": "b67d030064fee2ea6893d1469ba5ec2f",
+    "semantic_hash": "b67d030064fee2ea6893d1469ba5ec2f"
+  },
+  "frontend/src/pages/public/ForgotPasswordPage.tsx": {
+    "mtime": 1795460339.9045298,
+    "ast_hash": "da918d8baebec3664e0f2ca29876fd82",
+    "semantic_hash": "da918d8baebec3664e0f2ca29876fd82"
+  },
+  "frontend/src/pages/public/HomePage.tsx": {
+    "mtime": 1795815212.738413,
+    "ast_hash": "142fc7eb521dc5e6fa4668504a01d716",
+    "semantic_hash": "142fc7eb521dc5e6fa4668504a01d716"
+  },
+  "frontend/src/pages/public/LoginPage.tsx": {
+    "mtime": 1795689761.8690774,
+    "ast_hash": "56d229e4773e7392f1b6481eb49c55d8",
+    "semantic_hash": "56d229e4773e7392f1b6481eb49c55d8"
+  },
+  "frontend/src/pages/public/MapPage.tsx": {
+    "mtime": 1795460339.9064798,
+    "ast_hash": "a05af13476fbe34ccd301371f1904adb",
+    "semantic_hash": "a05af13476fbe34ccd301371f1904adb"
+  },
+  "frontend/src/pages/public/RegisterPage.tsx": {
+    "mtime": 1795460339.9064798,
+    "ast_hash": "46cf08561a06393ffa3ae140bb821647",
+    "semantic_hash": "46cf08561a06393ffa3ae140bb821647"
+  },
+  "frontend/src/pages/public/SearchPage.tsx": {
+    "mtime": 1795460339.907479,
+    "ast_hash": "d499c7f41723cb36be7bcc194cc468e4",
+    "semantic_hash": "d499c7f41723cb36be7bcc194cc468e4"
+  },
+  "frontend/src/router.tsx": {
+    "mtime": 1795770196.845958,
+    "ast_hash": "d3ee77a7fab93e49d503badb04cddb35",
+    "semantic_hash": "d3ee77a7fab93e49d503badb04cddb35"
+  },
+  "frontend/src/types/models.ts": {
+    "mtime": 1795801281.6955688,
+    "ast_hash": "cca1a547b6d456d64e4a6201ab3ec95d",
+    "semantic_hash": "cca1a547b6d456d64e4a6201ab3ec95d"
+  },
+  "frontend/src/utils/format.ts": {
+    "mtime": 1795460339.9089837,
+    "ast_hash": "9f550c52156ea694a21b2d7d6e478799",
+    "semantic_hash": "9f550c52156ea694a21b2d7d6e478799"
+  },
+  "frontend/src/utils/labels.ts": {
+    "mtime": 1795536082.2957833,
+    "ast_hash": "ff62ee1de95b7d8e31fec8178a0b0c06",
+    "semantic_hash": "ff62ee1de95b7d8e31fec8178a0b0c06"
+  },
+  "frontend/tsconfig.app.json": {
+    "mtime": 1795368149.5742576,
+    "ast_hash": "5f2dafd737dea8a4ddcbb10f5113ac5a",
+    "semantic_hash": "5f2dafd737dea8a4ddcbb10f5113ac5a"
+  },
+  "frontend/tsconfig.json": {
+    "mtime": 1795368149.5804718,
+    "ast_hash": "a3d39fa780ebff65444de257f291ce6c",
+    "semantic_hash": "a3d39fa780ebff65444de257f291ce6c"
+  },
+  "frontend/tsconfig.node.json": {
+    "mtime": 1795368149.584492,
+    "ast_hash": "f9cb81ddcea69ffdab672fc8c48dca66",
+    "semantic_hash": "f9cb81ddcea69ffdab672fc8c48dca66"
+  },
+  "frontend/vite.config.ts": {
+    "mtime": 1795536269.0110304,
+    "ast_hash": "d1e3601f9c76721e749221e5d4341da5",
+    "semantic_hash": "d1e3601f9c76721e749221e5d4341da5"
+  },
+  "setup-services.ps1": {
+    "mtime": 1795372743.8612015,
+    "ast_hash": "802179e0d79dde0441215079dbff2b39",
+    "semantic_hash": "802179e0d79dde0441215079dbff2b39"
+  },
+  "README.md": {
+    "mtime": 1795460339.872794,
+    "ast_hash": "331027a0c00fbba9199e21a6c9be841a",
+    "semantic_hash": "331027a0c00fbba9199e21a6c9be841a"
+  },
+  "ai/README.md": {
+    "mtime": 1795892737.1230285,
+    "ast_hash": "1b39b2fce5c7f94a9acaa37d9294b3b5",
+    "semantic_hash": "1b39b2fce5c7f94a9acaa37d9294b3b5"
+  },
+  "ai/app/instructions.md": {
+    "mtime": 1795373208.0505981,
+    "ast_hash": "d9ed0a6ebf9dd7bd87f20f91010dcbac",
+    "semantic_hash": "d9ed0a6ebf9dd7bd87f20f91010dcbac"
+  },
+  "backend/README.md": {
+    "mtime": 1795892736.2653458,
+    "ast_hash": "9b5e60ead9ba0adfc1e23b6022b1e888",
+    "semantic_hash": "9b5e60ead9ba0adfc1e23b6022b1e888"
+  },
+  "database/README.md": {
+    "mtime": 1795543750.5355437,
+    "ast_hash": "0efe23145e9bd5cc0c5a36f2ce712bca",
+    "semantic_hash": "0efe23145e9bd5cc0c5a36f2ce712bca"
+  },
+  "docker-compose.yml": {
+    "mtime": 1795891809.1589074,
+    "ast_hash": "d834e2879b10fa2747dda2af1540a3fe",
+    "semantic_hash": "d834e2879b10fa2747dda2af1540a3fe"
+  },
+  "frontend/README.md": {
+    "mtime": 1795892736.6897326,
+    "ast_hash": "c35977fc2998140f99d9c17db731b69a",
+    "semantic_hash": "c35977fc2998140f99d9c17db731b69a"
+  },
+  "frontend/index.html": {
+    "mtime": 1795460339.876315,
+    "ast_hash": "7a5dc6928d40721a89a252dea0218bc8",
+    "semantic_hash": "7a5dc6928d40721a89a252dea0218bc8"
+  },
+  "frontend/public/favicon.svg": {
+    "mtime": 1795368149.6396215,
+    "ast_hash": "7e840862161341271697daa99a40d76b",
+    "semantic_hash": "7e840862161341271697daa99a40d76b"
+  },
+  "frontend/public/icons.svg": {
+    "mtime": 1795368149.6575265,
+    "ast_hash": "3b4fcfcf393eca4d264dca4a4663bc37",
+    "semantic_hash": "3b4fcfcf393eca4d264dca4a4663bc37"
+  },
+  "backend/src/db/storage.ts": {
+    "mtime": 1795586175.884997,
+    "ast_hash": "87e97e87f246f2ea7f35a1d6e091f70c",
+    "semantic_hash": "87e97e87f246f2ea7f35a1d6e091f70c"
+  },
+  "backend/src/modules/owner/bookings.routes.ts": {
+    "mtime": 1795790305.6478746,
+    "ast_hash": "5f9f27315ffe618e3c0914a2fc593f46",
+    "semantic_hash": "5f9f27315ffe618e3c0914a2fc593f46"
+  },
+  "backend/src/modules/owner/bookings.schemas.ts": {
+    "mtime": 1795790286.0410142,
+    "ast_hash": "62e9403897fdd0ec9239dd8f91217927",
+    "semantic_hash": "62e9403897fdd0ec9239dd8f91217927"
+  },
+  "backend/src/modules/owner/bookings.service.ts": {
+    "mtime": 1795852296.8013008,
+    "ast_hash": "8e54d7c134edd8d0e7bd2c62e0e8c76b",
+    "semantic_hash": "8e54d7c134edd8d0e7bd2c62e0e8c76b"
+  },
+  "backend/src/modules/owner/campsites.routes.ts": {
+    "mtime": 1795764961.1761978,
+    "ast_hash": "e707e78bd9b4407f4ea03e7d10eaff64",
+    "semantic_hash": "e707e78bd9b4407f4ea03e7d10eaff64"
+  },
+  "backend/src/modules/owner/campsites.schemas.ts": {
+    "mtime": 1795764904.51311,
+    "ast_hash": "4e2ff7ab4437f37b9d71bae845e989c6",
+    "semantic_hash": "4e2ff7ab4437f37b9d71bae845e989c6"
+  },
+  "backend/src/modules/owner/campsites.service.ts": {
+    "mtime": 1795768580.7465343,
+    "ast_hash": "6427379a0a5632eae79208c23f2723e8",
+    "semantic_hash": "6427379a0a5632eae79208c23f2723e8"
+  },
+  "backend/src/modules/owner/dashboard.routes.ts": {
+    "mtime": 1795852346.82932,
+    "ast_hash": "f7a1d823b127af8d721a28a5d13ac01b",
+    "semantic_hash": "f7a1d823b127af8d721a28a5d13ac01b"
+  },
+  "backend/src/modules/owner/dashboard.service.ts": {
+    "mtime": 1795852720.54764,
+    "ast_hash": "8268782ad694c6fe4a747aa12eb9875e",
+    "semantic_hash": "8268782ad694c6fe4a747aa12eb9875e"
+  },
+  "backend/src/modules/owner/verification.routes.ts": {
+    "mtime": 1795801257.2994342,
+    "ast_hash": "38dc8f2cc43ba8cc170158db789db0b9",
+    "semantic_hash": "38dc8f2cc43ba8cc170158db789db0b9"
+  },
+  "backend/src/modules/owner/verification.schemas.ts": {
+    "mtime": 1795801208.5528378,
+    "ast_hash": "e72dd06b2c07e2701035d23274a0710c",
+    "semantic_hash": "e72dd06b2c07e2701035d23274a0710c"
+  },
+  "backend/src/modules/owner/verification.service.ts": {
+    "mtime": 1795801251.2344182,
+    "ast_hash": "9dce57943437755c014eb02425046450",
+    "semantic_hash": "9dce57943437755c014eb02425046450"
+  },
+  "backend/src/modules/profile/routes.ts": {
+    "mtime": 1795856405.908224,
+    "ast_hash": "70753d4c80a970420fbfdfabd3864071",
+    "semantic_hash": "70753d4c80a970420fbfdfabd3864071"
+  },
+  "backend/src/modules/profile/schemas.ts": {
+    "mtime": 1795856382.1772377,
+    "ast_hash": "225c540050d34a4ed64697b4075617db",
+    "semantic_hash": "225c540050d34a4ed64697b4075617db"
+  },
+  "backend/src/modules/profile/service.ts": {
+    "mtime": 1795857641.129444,
+    "ast_hash": "318a565fbb7c7139e900e123a31448da",
+    "semantic_hash": "318a565fbb7c7139e900e123a31448da"
+  },
+  "backend/src/modules/uploads/routes.ts": {
+    "mtime": 1795626466.5097642,
+    "ast_hash": "c577567af2591feb465e6be053d11ec6",
+    "semantic_hash": "c577567af2591feb465e6be053d11ec6"
+  },
+  "backend/src/modules/uploads/service.ts": {
+    "mtime": 1795626495.872947,
+    "ast_hash": "7085c0fe2fe5474d78df6f4ee7548bc9",
+    "semantic_hash": "7085c0fe2fe5474d78df6f4ee7548bc9"
+  },
+  "backend/src/modules/uploads/sniff.ts": {
+    "mtime": 1795586184.6881425,
+    "ast_hash": "5edd0083daec8d5243d608b32f1dd701",
+    "semantic_hash": "5edd0083daec8d5243d608b32f1dd701"
+  },
+  "backend/tests/owner-availability.test.ts": {
+    "mtime": 1795765211.1291811,
+    "ast_hash": "6e1021a7ab4b6ac4298770240c0c6d71",
+    "semantic_hash": "6e1021a7ab4b6ac4298770240c0c6d71"
+  },
+  "backend/tests/owner-bookings.test.ts": {
+    "mtime": 1795790337.2357311,
+    "ast_hash": "6e94ab4ec4a2385c74192220896168bd",
+    "semantic_hash": "6e94ab4ec4a2385c74192220896168bd"
+  },
+  "backend/tests/owner-campsites.test.ts": {
+    "mtime": 1795768663.956287,
+    "ast_hash": "1dabc824edbf5b41f874c2a8a96692cd",
+    "semantic_hash": "1dabc824edbf5b41f874c2a8a96692cd"
+  },
+  "backend/tests/owner-dashboard.test.ts": {
+    "mtime": 1795852869.7647896,
+    "ast_hash": "278b569842598682e13d7be8e7c17b82",
+    "semantic_hash": "278b569842598682e13d7be8e7c17b82"
+  },
+  "backend/tests/owner-profile.test.ts": {
+    "mtime": 1795857814.0378563,
+    "ast_hash": "8d7586aee5713f91c05dab7c2a9d3eba",
+    "semantic_hash": "8d7586aee5713f91c05dab7c2a9d3eba"
+  },
+  "backend/tests/owner-verification.test.ts": {
+    "mtime": 1795801478.8615522,
+    "ast_hash": "f17c1dd667a86677de73fbe0f718b469",
+    "semantic_hash": "f17c1dd667a86677de73fbe0f718b469"
+  },
+  "backend/tests/uploads.test.ts": {
+    "mtime": 1795626612.7955112,
+    "ast_hash": "96c6887725b86b130237b2f8e11c9c48",
+    "semantic_hash": "96c6887725b86b130237b2f8e11c9c48"
+  },
+  "database/supabase/migrations/20261123000000_initial_schema.sql": {
+    "mtime": 1795518881.7741058,
+    "ast_hash": "3e329f78c08d2addc374b14ef9e9312b",
+    "semantic_hash": "3e329f78c08d2addc374b14ef9e9312b"
+  },
+  "database/supabase/migrations/20261128091500_owner_profile_logo.sql": {
+    "mtime": 1795856310.2400026,
+    "ast_hash": "c8b0f166d2094edfb4eb899b700643c4",
+    "semantic_hash": "c8b0f166d2094edfb4eb899b700643c4"
+  },
+  "database/supabase/seed.sql": {
+    "mtime": 1795519042.008079,
+    "ast_hash": "84cbddf0eedda19721338e7c67c3e183",
+    "semantic_hash": "84cbddf0eedda19721338e7c67c3e183"
+  },
+  "frontend/src/api/uploads.ts": {
+    "mtime": 1795626833.1553447,
+    "ast_hash": "62557e4cb3e047d9ac2ac6a313bdffda",
+    "semantic_hash": "62557e4cb3e047d9ac2ac6a313bdffda"
+  },
+  "ai/app/config.py": {
+    "mtime": 1795883869.917603,
+    "ast_hash": "920d3f4543f63b8f2ad08d47b940eebe",
+    "semantic_hash": "920d3f4543f63b8f2ad08d47b940eebe"
+  },
+  "ai/app/logging_config.py": {
+    "mtime": 1795892851.264959,
+    "ast_hash": "29594c42707b1f0ffcab2ed6a4a7b938",
+    "semantic_hash": "29594c42707b1f0ffcab2ed6a4a7b938"
+  },
+  "ai/tests/test_logging.py": {
+    "mtime": 1795892851.7064888,
+    "ast_hash": "52e56b1c43e1445d94d11aea4e0cf21e",
+    "semantic_hash": "52e56b1c43e1445d94d11aea4e0cf21e"
+  },
+  "ai/tests/test_tools.py": {
+    "mtime": 1795884278.209441,
+    "ast_hash": "eba027a4b417dc85a9765a19d50989b5",
+    "semantic_hash": "eba027a4b417dc85a9765a19d50989b5"
+  },
+  "backend/src/middleware/requestLogger.ts": {
+    "mtime": 1795892364.0405986,
+    "ast_hash": "c18f10878515f495a933d03b1652a3f3",
+    "semantic_hash": "c18f10878515f495a933d03b1652a3f3"
+  },
+  "backend/src/middleware/toolAuth.ts": {
+    "mtime": 1795883978.9219143,
+    "ast_hash": "6643750ee763a5150148835c84498885",
+    "semantic_hash": "6643750ee763a5150148835c84498885"
+  },
+  "backend/src/modules/tools/routes.ts": {
+    "mtime": 1795884033.024694,
+    "ast_hash": "47b66a4d20c5e932177da157937d04b9",
+    "semantic_hash": "47b66a4d20c5e932177da157937d04b9"
+  },
+  "backend/src/modules/tools/schemas.ts": {
+    "mtime": 1795883986.8709936,
+    "ast_hash": "029cb8dae20e4222ea64e9bb63d1f863",
+    "semantic_hash": "029cb8dae20e4222ea64e9bb63d1f863"
+  },
+  "backend/src/modules/tools/service.ts": {
+    "mtime": 1795885013.6683342,
+    "ast_hash": "3235b69213ae3e6c35efa24b49ea7dc3",
+    "semantic_hash": "3235b69213ae3e6c35efa24b49ea7dc3"
+  },
+  "backend/src/utils/logger.ts": {
+    "mtime": 1795892363.5682826,
+    "ast_hash": "b0703ed063d62c9351a9e981fff439a7",
+    "semantic_hash": "b0703ed063d62c9351a9e981fff439a7"
+  },
+  "backend/tests/request-logging.test.ts": {
+    "mtime": 1795892506.2564132,
+    "ast_hash": "30bd64b0dbebb7d715142589eef5e8c3",
+    "semantic_hash": "30bd64b0dbebb7d715142589eef5e8c3"
+  },
+  "backend/tests/tools.test.ts": {
+    "mtime": 1795885167.3969588,
+    "ast_hash": "9126872ec825294af44eab90fe5a3431",
+    "semantic_hash": "9126872ec825294af44eab90fe5a3431"
+  },
+  "frontend/src/api/transport.ts": {
+    "mtime": 1795892401.705037,
+    "ast_hash": "a91632194e3350769da7e22c9eb3bd97",
+    "semantic_hash": "a91632194e3350769da7e22c9eb3bd97"
+  },
+  "frontend/src/utils/logger.ts": {
+    "mtime": 1795892401.273357,
+    "ast_hash": "aa82e7471e32dd5771ec79dec0c16214",
+    "semantic_hash": "aa82e7471e32dd5771ec79dec0c16214"
+  },
+  "frontend/tests/logging.test.ts": {
+    "mtime": 1795892703.2234735,
+    "ast_hash": "e536306183897cad0bf67530b6733ca1",
+    "semantic_hash": "e536306183897cad0bf67530b6733ca1"
+  },
+  "database/supabase/migrations/20261128153000_ai_tool_reader_grant.sql": {
+    "mtime": 1795884351.9804478,
+    "ast_hash": "70afd5c14f7f6a00d99f8ad139f86174",
+    "semantic_hash": "70afd5c14f7f6a00d99f8ad139f86174"
+  }
+}

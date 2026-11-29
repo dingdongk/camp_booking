@@ -2,6 +2,7 @@ import 'express'
 
 declare module 'express-serve-static-core' {
   interface Request {
-    user?: { id: string; role: 'camper' | 'owner' | 'admin'; status: 'active' | 'suspended' }
+    requestId?: string
+    user?: { id: string; role: 'camper' | 'owner' | 'admin'; status: 'active' | 'suspended'; fullName: string }
   }
 }

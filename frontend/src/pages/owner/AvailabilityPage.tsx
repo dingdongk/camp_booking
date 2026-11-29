@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { useLoaderData, useNavigate, useSearchParams, type LoaderFunctionArgs } from 'react-router-dom'
-import { getOwnerAvailability } from '../../api/owner'
+import { useLoaderData, useNavigate, useRevalidator, useSearchParams, type LoaderFunctionArgs } from 'react-router-dom'
+import { getOwnerAvailability, updateDaySettings } from '../../api/owner'
 import { BookingBadge } from '../../components/ui/Badges'
 import { useFeedback } from '../../components/ui/Feedback'
 import { WEEKDAYS, currentMonth, fmtDate, leadingBlanks, monthTitle, shiftMonth } from '../../utils/format'
@@ -14,10 +14,21 @@ export async function loader({ request }: LoaderFunctionArgs) {
 export default function AvailabilityPage() {
   const { sites, site, days, closedCount, bookings, month } = useLoaderData<typeof loader>()
   const navigate = useNavigate()
+  const revalidator = useRevalidator()
   const [params, setParams] = useSearchParams()
-  const { notConnected } = useFeedback()
+  const { toast } = useFeedback()
   const [selDate, setSelDate] = useState<string | null>(null)
   const [capDraft, setCapDraft] = useState('')
+
+  async function saveDay(patch: { capacityOverride: number | null; isClosed: boolean }) {
+    if (!sel) return
+    try {
+      await updateDaySettings(site.id, sel.date, patch)
+      revalidator.revalidate()
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not update this date. Please try again.')
+    }
+  }
 
   const sel = days.find((d) => d.date === selDate)
   const selBookings = sel ? bookings.filter((b) => sel.date >= b.from && sel.date < b.to) : []
@@ -34,9 +45,13 @@ export default function AvailabilityPage() {
         <div><h1 style={{ fontSize: 27 }}>Availability &amp; capacity</h1><p className="mut" style={{ marginTop: 6 }}>Close dates, adjust capacity and see exactly how many guests are already booked.</p></div>
         <div className="row mla" style={{ marginLeft: 'auto' }}>
           <div className="fld" style={{ flex: '0 0 240px' }}><span className="lbl">Campsite</span>
-            <select className="inp" value={site.id} onChange={(e) => go({ site: e.target.value })}>
-              {sites.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-            </select>
+            {sites.length <= 1 ? (
+              <b>{site.name}</b>
+            ) : (
+              <select className="inp" value={site.id} onChange={(e) => go({ site: e.target.value })}>
+                {sites.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+              </select>
+            )}
           </div>
           <div className="fld" style={{ flex: '0 0 auto' }}><span className="lbl">Month</span>
             <div className="row" style={{ gap: 6 }}>
@@ -91,12 +106,12 @@ export default function AvailabilityPage() {
                 <div className="fld"><span className="lbl">Capacity for this date</span>
                   <div className="row" style={{ gap: 8 }}>
                     <input className="inp" type="number" min="0" max="500" value={capDraft} onChange={(e) => setCapDraft(e.target.value)} style={{ flex: 1 }} />
-                    <button className="btn p" onClick={notConnected}>Update</button>
+                    <button className="btn p" onClick={() => saveDay({ capacityOverride: Number(capDraft), isClosed: sel.closed })}>Update</button>
                   </div>
                   <span className="mut">Cannot be set below {sel.booked} guests already booked.</span>
                 </div>
                 <div className="col" style={{ gap: 9, marginTop: 14 }}>
-                  <button className={sel.closed ? 'btn w p' : 'btn w d'} onClick={notConnected}>{sel.closed ? 'Open this date again' : 'Mark this date unavailable'}</button>
+                  <button className={sel.closed ? 'btn w p' : 'btn w d'} onClick={() => saveDay({ capacityOverride: sel.cap, isClosed: !sel.closed })}>{sel.closed ? 'Open this date again' : 'Mark this date unavailable'}</button>
                   <button className="btn w" onClick={() => navigate('/owner/bookings')}>See bookings for this date</button>
                 </div>
                 <div className="hr"></div>

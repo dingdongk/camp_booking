@@ -1,31 +1,24 @@
 // Mock implementation. Backend team: replace with api<T>('/me/favorites'), '/me/reviews', '/me/reports' from ./client.
-import { DEMO, REPORTS, REVIEWS } from '../mocks/data'
-import { bookingView, bookings, site, summary } from '../mocks/derive'
-import { DEFAULT_SEARCH } from './campsites'
+// No backend yet (see remove-all-mocks-master-plan.md): name, parameters and return type are the
+// contract the real community API must match - only the body changed, from fake records to an
+// empty result, so the frontend never shows fabricated data meanwhile.
+import type { BookingView, CampsiteSummary, Report, Review } from '../types/models'
 
 export async function getFavoriteIds(): Promise<string[]> {
-  return [...DEMO.favorites]
+  return []
 }
 
-export async function listFavorites() {
-  return DEMO.favorites.map((id) => summary(site(id), DEFAULT_SEARCH.from, DEFAULT_SEARCH.to))
+export async function listFavorites(): Promise<CampsiteSummary[]> {
+  return []
 }
 
 export async function listMyReviews() {
-  const reviews = REVIEWS()
-    .filter((r) => r.userId === DEMO.camperId)
-    .map((r) => {
-      const s = site(r.siteId)
-      return { ...r, siteName: s.name, siteAddr: `${s.addr} · ${s.prov}`, bookingRef: bookings.find((b) => b.id === r.bookingId)?.ref ?? 'VC-archive' }
-    })
-  const awaiting = bookings
-    .filter((b) => b.camperId === DEMO.camperId && b.status === 'completed' && !b.reviewed)
-    .map(bookingView)
-  return { reviews, awaiting }
+  return {
+    reviews: [] as (Review & { siteName: string; siteAddr: string; bookingRef: string })[],
+    awaiting: [] as BookingView[],
+  }
 }
 
-export async function listMyReports() {
-  return REPORTS()
-    .filter((r) => r.userId === DEMO.camperId)
-    .map((r) => ({ ...r, siteName: site(r.siteId).name }))
+export async function listMyReports(): Promise<(Report & { siteName: string })[]> {
+  return []
 }
