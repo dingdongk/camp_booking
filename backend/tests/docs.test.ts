@@ -1,0 +1,29 @@
+import request from 'supertest'
+import { expect, test } from 'vitest'
+import { app } from '../src/app.js'
+
+test('GET /api/docs.json', async () => {
+  const res = await request(app).get('/api/docs.json')
+  expect(res.status).toBe(200)
+  expect(res.body.openapi).toBe('3.0.3')
+  expect(Object.keys(res.body.paths)).toEqual([
+    '/health',
+    '/api/v1/me',
+    '/api/v1/auth/login',
+    '/api/v1/auth/register',
+    '/api/v1/auth/refresh',
+    '/api/v1/auth/logout',
+    '/api/v1/auth/forgot-password',
+    '/api/v1/files/{bucket}/{path}',
+    '/api/v1/auth/reset-password',
+    '/internal/tools/search-campsites',
+    '/internal/tools/campsites/{id}',
+    '/internal/tools/campsites/{id}/availability',
+  ])
+})
+
+test('GET /api/docs serves the Swagger UI page', async () => {
+  const res = await request(app).get('/api/docs/')
+  expect(res.status).toBe(200)
+  expect(res.text).toContain('swagger-ui')
+})

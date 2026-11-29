@@ -1,10 +1,17 @@
 import { Outlet, useNavigate } from 'react-router-dom'
-import { useFeedback } from '../components/ui/Feedback'
+import { logout, useSession } from '../auth/session'
+import { initials } from '../utils/format'
 import { Brand, NavButton } from './NavButton'
 
 export default function CamperLayout() {
   const navigate = useNavigate()
-  const { notConnected } = useFeedback()
+  const user = useSession()
+
+  async function handleLogOut() {
+    await logout()
+    navigate('/')
+  }
+
   return (
     <>
       <header className="hdr">
@@ -21,11 +28,11 @@ export default function CamperLayout() {
         </nav>
         <div className="right">
           <div className="who">
-            <span className="av">MA</span>
-            <span><b style={{ fontSize: 13.5 }}>Minh Anh</b><br /><span className="mut">Camper</span></span>
+            <span className="av">{user ? initials(user.fullName) : ''}</span>
+            <span><b style={{ fontSize: 13.5 }}>{user?.fullName}</b><br /><span className="mut">Camper</span></span>
           </div>
           <button className="btn s" onClick={() => navigate('/me/profile')}>Profile</button>
-          <button className="btn g s" onClick={notConnected}>Log out</button>
+          <button className="btn g s" onClick={handleLogOut}>Log out</button>
         </div>
       </header>
       <div className="body">

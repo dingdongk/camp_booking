@@ -2,8 +2,8 @@
 
 export type VerificationStatus = 'approved' | 'pending' | 'rejected' | 'none'
 export type ListingStatus = 'listed' | 'draft' | 'hidden'
-export type BookingStatus = 'pending' | 'confirmed' | 'arrived' | 'checkedin' | 'completed' | 'rejected' | 'cancelled'
-export type UserRole = 'Camper' | 'Owner' | 'Administrator'
+export type BookingStatus = 'pending' | 'confirmed' | 'arrived' | 'checked_in' | 'completed' | 'rejected' | 'cancelled'
+export type UserRole = 'camper' | 'owner' | 'admin'
 
 export interface Campsite {
   id: string
@@ -24,6 +24,7 @@ export interface Campsite {
   cat: string
   area: string
   hue: string
+  photos: { url: string; isCover: boolean }[]
   since: string
   desc: string
   fac: string[]
@@ -112,6 +113,7 @@ export interface VerificationDoc {
   ext: string
   meta: string
   status: 'pending' | 'approved' | 'rejected'
+  storagePath: string
 }
 
 export interface VerificationRequest {
@@ -120,6 +122,7 @@ export interface VerificationRequest {
   date: string
   status: 'pending' | 'approved' | 'rejected'
   reason: string
+  note: string
   docs: VerificationDoc[]
 }
 
@@ -130,20 +133,6 @@ export interface Announcement {
   date: string
   status: 'published' | 'draft'
   body: string
-}
-
-export interface DemoCredential {
-  role: 'camper' | 'owner' | 'admin'
-  name: string
-  ab: string
-  email: string
-  pw: string
-  /** prototype page key of the role's dashboard */
-  page: string
-  note: string
-  dash: string
-  bg: string
-  fg: string
 }
 
 /** Campsite plus values the API computes (rating from visible reviews, places left for the searched dates). */

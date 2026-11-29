@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { useLoaderData, useNavigate } from 'react-router-dom'
-import { listMySiteOptions, listOwnerBookings } from '../../api/owner'
+import { useLoaderData, useNavigate, useRevalidator } from 'react-router-dom'
+import { listMySiteOptions, listOwnerBookings, ownerBookingAction, type OwnerBookingAction } from '../../api/owner'
 import { BookingBadge } from '../../components/ui/Badges'
 import { useFeedback } from '../../components/ui/Feedback'
 import type { BookingView } from '../../types/models'
@@ -16,20 +16,30 @@ type Tab = (typeof TABS)[number][0]
 
 function inTab(b: BookingView, t: Tab) {
   if (t === 'all') return true
-  if (t === 'confirmed') return ['confirmed', 'arrived', 'checkedin'].includes(b.status)
+  if (t === 'confirmed') return ['confirmed', 'arrived', 'checked_in'].includes(b.status)
   return b.status === t
 }
 
 export default function BookingsPage() {
   const { bookings, sites } = useLoaderData<typeof loader>()
   const navigate = useNavigate()
-  const { notConnected, confirm } = useFeedback()
+  const revalidator = useRevalidator()
+  const { toast, confirm } = useFeedback()
   const [tab, setTab] = useState<Tab>('pending')
   const [q, setQ] = useState('')
   const [siteId, setSiteId] = useState('all')
   const pending = bookings.filter((b) => b.status === 'pending').length
   const list = bookings.filter((b) => inTab(b, tab) && (siteId === 'all' || b.siteId === siteId)
     && (!q || `${b.ref} ${b.camper.name} ${b.site.name}`.toLowerCase().includes(q.toLowerCase())))
+
+  async function act(id: string, action: OwnerBookingAction, reason?: string) {
+    try {
+      await ownerBookingAction(id, action, reason)
+      revalidator.revalidate()
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not update this booking. Please try again.')
+    }
+  }
 
   return (
     <div className="wrap">
@@ -65,12 +75,12 @@ export default function BookingsPage() {
                     <button className="btn s" onClick={() => navigate(`/owner/bookings/${b.id}`)}>Details</button>
                     {b.status === 'pending' && (
                       <>
-                        <button className="btn p s" onClick={() => confirm({ title: `Accept ${b.ref}?`, body: `${b.guests} guests at ${b.site.name}, ${fmtDate(b.from)} → ${fmtDate(b.to)}.`, ok: 'Accept' })}>Accept</button>
-                        <button className="btn d s" onClick={() => confirm({ title: `Reject ${b.ref}?`, body: `${b.camper.name} is told the campsite cannot take this booking.`, ok: 'Reject', danger: true })}>Reject</button>
+                        <button className="btn p s" onClick={() => confirm({ title: `Accept ${b.ref}?`, body: `${b.guests} guests at ${b.site.name}, ${fmtDate(b.from)} → ${fmtDate(b.to)}.`, ok: 'Accept', onConfirm: () => act(b.id, 'accept') })}>Accept</button>
+                        <button className="btn d s" onClick={() => confirm({ title: `Reject ${b.ref}?`, body: `${b.camper.name} is told the campsite cannot take this booking.`, ok: 'Reject', danger: true, reasonLabel: 'Reason', onConfirm: (reason) => act(b.id, 'reject', reason) })}>Reject</button>
                       </>
                     )}
-                    {b.actions.checkin && <button className="btn p s" onClick={notConnected}>Check in</button>}
-                    {b.actions.complete && <button className="btn a s" onClick={notConnected}>Complete stay</button>}
+                    {b.actions.checkin && <button className="btn p s" onClick={() => act(b.id, 'check-in')}>Check in</button>}
+                    {b.actions.cancel && <button className="btn d s" onClick={() => confirm({ title: `Cancel booking ${b.ref}?`, body: `${b.camper.name} is told the booking at ${b.site.name} is cancelled and the places are released.`, ok: 'Cancel booking', danger: true, reasonLabel: 'Reason', onConfirm: (reason) => act(b.id, 'cancel', reason) })}>Cancel</button>}
                   </div></td>
                 </tr>
               ))}

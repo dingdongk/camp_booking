@@ -3,11 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "test": "node tests/schema.test.mjs supabase/migrations/20261123000000_initial_schema.sql",
-    "start": "supabase start",
-    "stop": "supabase stop",
-    "reset": "supabase db reset",
-    "status": "supabase status"
+    "test": "node tests/schema.test.mjs supabase/migrations/20261123000000_initial_schema.sql"
   },
   "keywords": [],
   "author": "",
