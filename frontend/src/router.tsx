@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import { createBrowserRouter, type LoaderFunction, type RouteObject } from 'react-router-dom'
+import { blockOwnerFromPublic, ownerCampsiteEditRedirect, requireRole } from './auth/guard'
 import AppShell from './layouts/AppShell'
 import CamperLayout from './layouts/CamperLayout'
 import PublicLayout from './layouts/PublicLayout'
@@ -45,13 +46,13 @@ type PageModule = { default: ComponentType; loader?: LoaderFunction }
 const page = (path: string | undefined, mod: PageModule): RouteObject =>
   path === undefined ? { index: true, Component: mod.default, loader: mod.loader } : { path, Component: mod.default, loader: mod.loader }
 
-// TODO (with backend): wrap the camper / owner / admin areas in a RequireRole guard.
 export const router = createBrowserRouter([
   {
     Component: AppShell,
     children: [
       {
         Component: PublicLayout,
+        loader: blockOwnerFromPublic(),
         children: [
           page(undefined, Home),
           page('search', Search),
@@ -65,6 +66,7 @@ export const router = createBrowserRouter([
       },
       {
         Component: CamperLayout,
+        loader: requireRole('camper'),
         children: [
           page('campsites/:id/book', Booking),
           page('bookings/:id/confirmation', BookingConfirmation),
@@ -80,11 +82,14 @@ export const router = createBrowserRouter([
       {
         path: 'owner',
         element: <WorkspaceLayout role="owner" />,
+        loader: requireRole('owner'),
         children: [
           page(undefined, OwnerDashboard),
           page('campsites', MyCampsites),
           page('campsites/new', CampsiteForm),
+          { path: 'campsites/edit', loader: ownerCampsiteEditRedirect },
           page('campsites/:id/edit', CampsiteForm),
+          page('campsites/:id/view', CampsiteDetail),
           page('availability', Availability),
           page('bookings', OwnerBookings),
           page('bookings/:id', OwnerBookingDetail),
@@ -96,6 +101,7 @@ export const router = createBrowserRouter([
       {
         path: 'admin',
         element: <WorkspaceLayout role="admin" />,
+        loader: requireRole('admin'),
         children: [
           page(undefined, AdminDashboard),
           page('users', Users),

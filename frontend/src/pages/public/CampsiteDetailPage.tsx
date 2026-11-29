@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useLoaderData, useNavigate, useSearchParams, type LoaderFunctionArgs } from 'react-router-dom'
 import { DEFAULT_SEARCH, getCampsiteDetail } from '../../api/campsites'
 import { getFavoriteIds } from '../../api/community'
+import { useSession } from '../../auth/session'
 import { CampsiteCard, FavButton } from '../../components/campsite/CampsiteCard'
 import { SiteMap } from '../../components/map/CampsiteMap'
 import { VerBadge } from '../../components/ui/Badges'
@@ -10,6 +11,7 @@ import { WEEKDAYS, currentMonth, fmtDate, initials, leadingBlanks, monthTitle, n
 import { VER } from '../../utils/labels'
 
 const STAY_HUES = ['#2F5D3A', '#6B5A38', '#24596B']
+const photoStyle = (url: string) => ({ backgroundImage: `url(${url})`, backgroundSize: 'cover', backgroundPosition: 'center' }) as const
 
 export async function loader({ params, request }: LoaderFunctionArgs) {
   const month = new URL(request.url).searchParams.get('month') ?? currentMonth()
@@ -22,8 +24,14 @@ export default function CampsiteDetailPage() {
   const navigate = useNavigate()
   const [, setParams] = useSearchParams()
   const { notConnected } = useFeedback()
+  const isOwnerView = useSession()?.role === 'owner'
   const [dates, setDates] = useState(DEFAULT_SEARCH)
   const [report, setReport] = useState({ open: false, cat: '', text: '' })
+  const [slide, setSlide] = useState(0)
+
+  const cover = s.photos.find((p) => p.isCover) ?? s.photos[0]
+  const rest = s.photos.filter((p) => p !== cover)
+  const gallery = cover ? [cover, ...rest] : []
 
   const lead = leadingBlanks(month)
   const n = nightsBetween(dates.from, dates.to)
@@ -63,15 +71,17 @@ export default function CampsiteDetailPage() {
         <div className="row mla" style={{ marginLeft: 'auto', gap: 9 }}>
           <FavButton initial={favorites.includes(s.id)} />
           <a className="btn s" href={gmaps} target="_blank" rel="noopener">View on Google Maps</a>
-          <button className="btn p s" onClick={book}>Request to book</button>
+          <button className="btn p s" onClick={book} disabled={isOwnerView}>Request to book</button>
         </div>
       </div>
-      <div className="gal" style={{ margin: '10px 0 22px' }}>
-        <div className="a"><div className="ph" style={{ background: s.hue }}><span className="pl">{s.name} — main view</span></div></div>
-        <div className="ph" style={{ background: '#3E6B4F' }}><span className="pl">Tent area</span></div>
-        <div className="ph" style={{ background: '#6B5A38' }}><span className="pl">Facilities</span></div>
-        <div className="ph" style={{ background: '#2B4A5E' }}><span className="pl">Surroundings</span></div>
-        <div className="ph" style={{ background: '#4A3E2E' }}><span className="pl">Evening</span></div>
+      <div className="ph" style={{ height: 288, borderRadius: 12, margin: '10px 0 22px', ...(gallery[slide] ? photoStyle(gallery[slide].url) : { background: s.hue }) }}>
+        <span className="pl">{s.name}{gallery.length > 1 ? ` — ${slide + 1}/${gallery.length}` : ' — main view'}</span>
+        {gallery.length > 1 && (
+          <>
+            <button className="btn s tl" style={{ top: '50%', transform: 'translateY(-50%)' }} onClick={() => setSlide((slide - 1 + gallery.length) % gallery.length)}>‹</button>
+            <button className="btn s tr" style={{ top: '50%', transform: 'translateY(-50%)' }} onClick={() => setSlide((slide + 1) % gallery.length)}>›</button>
+          </>
+        )}
       </div>
 
       <div className="body" style={{ gap: 28, alignItems: 'flex-start' }}>
@@ -218,7 +228,7 @@ export default function CampsiteDetailPage() {
               </div>
               <div className="fld"><span className="lbl">Guests</span><input className="inp" type="number" min="1" max="60" value={dates.guests} onChange={(e) => setDates({ ...dates, guests: Number(e.target.value) })} /></div>
               <div className={ok ? 'okmsg' : 'ermsg'}>{availMsg}</div>
-              <button className="btn p w" onClick={book} disabled={!ok}>Request to book</button>
+              <button className="btn p w" onClick={book} disabled={!ok || isOwnerView}>Request to book</button>
               <p className="mut" style={{ textAlign: 'center' }}>No payment online. The owner accepts or rejects your request.</p>
             </div>
             <div className="hr"></div>

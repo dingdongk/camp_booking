@@ -1,23 +1,14 @@
 # Development stack: `docker compose up` — code is mounted from each folder and reloads on save.
 # Each service reads the .env in its own folder; there is no .env at the repo root.
 # Production images are built from each service's Dockerfile when deploying.
+# Database: the whole team shares one real Supabase project (see database/README.md) — there is
+# no local Supabase container anymore. `migrate` pushes to whatever DATABASE_URL points to.
 name: vietcamp
-
-include:
-  # Supabase (Postgres, Auth, Storage, API gateway, Studio) — reads database/docker/.env
-  - database/docker/docker-compose.yml
 
 services:
   migrate:
     build: ./database
     env_file: ./database/.env
-    depends_on:
-      db:
-        condition: service_healthy
-      auth:
-        condition: service_healthy
-      storage:
-        condition: service_healthy
     restart: "no"
 
   backend:
@@ -54,6 +45,7 @@ services:
     image: node:22-slim
     working_dir: /app
     command: sh -c "npm install && npm run dev"
+    env_file: ./frontend/.env
     environment:
       VITE_USE_POLLING: "true"
     volumes:

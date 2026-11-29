@@ -1,5 +1,5 @@
-import { useLoaderData, useNavigate } from 'react-router-dom'
-import { getOwnerDashboard } from '../../api/owner'
+import { useLoaderData, useNavigate, useRevalidator } from 'react-router-dom'
+import { getOwnerDashboard, ownerBookingAction, type OwnerBookingAction } from '../../api/owner'
 import { BookingBadge, VerBadge } from '../../components/ui/Badges'
 import { useFeedback } from '../../components/ui/Feedback'
 import { addDays, fmtDate, initials, nightsBetween } from '../../utils/format'
@@ -17,8 +17,18 @@ function arrivalText(from: string) {
 export default function OwnerDashboardPage() {
   const d = useLoaderData<typeof loader>()
   const navigate = useNavigate()
-  const { confirm } = useFeedback()
+  const revalidator = useRevalidator()
+  const { toast, confirm } = useFeedback()
   const active = d.sites.filter((s) => s.active && s.listing === 'listed').length
+
+  async function act(id: string, action: OwnerBookingAction, reason?: string) {
+    try {
+      await ownerBookingAction(id, action, reason)
+      revalidator.revalidate()
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not update this booking. Please try again.')
+    }
+  }
   const greeting = d.pending.length
     ? `${d.pending.length} booking request${d.pending.length > 1 ? 's' : ''} are waiting for your decision.`
     : 'No requests waiting. Your calendar is up to date.'
@@ -26,7 +36,7 @@ export default function OwnerDashboardPage() {
   return (
     <div className="wrap">
       <div className="sec">
-        <div><h1 style={{ fontSize: 27 }}>Pine Hill Camping — owner dashboard</h1><p className="mut" style={{ marginTop: 6 }}>{greeting}</p></div>
+        <div><h1 style={{ fontSize: 27 }}>{d.businessName} — owner dashboard</h1><p className="mut" style={{ marginTop: 6 }}>{greeting}</p></div>
         <div className="row mla" style={{ marginLeft: 'auto' }}>
           <button className="btn s" onClick={() => navigate('/owner/availability')}>Availability</button>
           <button className="btn p s" onClick={() => navigate('/owner/campsites/new')}>Add a campsite</button>
@@ -55,8 +65,8 @@ export default function OwnerDashboardPage() {
                     </div>
                     <div className="row" style={{ gap: 8 }}>
                       <button className="btn s" onClick={() => navigate(`/owner/bookings/${b.id}`)}>Details</button>
-                      <button className="btn d s" onClick={() => confirm({ title: `Reject ${b.ref}?`, body: `${b.camper.name} is told the campsite cannot take this booking.`, ok: 'Reject', danger: true })}>Reject</button>
-                      <button className="btn p s" onClick={() => confirm({ title: `Accept ${b.ref}?`, body: `${b.guests} guests at ${b.site.name}, ${fmtDate(b.from)} → ${fmtDate(b.to)}.`, ok: 'Accept' })}>Accept</button>
+                      <button className="btn d s" onClick={() => confirm({ title: `Reject ${b.ref}?`, body: `${b.camper.name} is told the campsite cannot take this booking.`, ok: 'Reject', danger: true, reasonLabel: 'Reason', onConfirm: (reason) => act(b.id, 'reject', reason) })}>Reject</button>
+                      <button className="btn p s" onClick={() => confirm({ title: `Accept ${b.ref}?`, body: `${b.guests} guests at ${b.site.name}, ${fmtDate(b.from)} → ${fmtDate(b.to)}.`, ok: 'Accept', onConfirm: () => act(b.id, 'accept') })}>Accept</button>
                     </div>
                   </div>
                 ))}
@@ -159,7 +169,11 @@ export default function OwnerDashboardPage() {
               <button className="btn w" onClick={() => navigate('/owner/campsites')}>My campsites</button>
             </div>
             <div className="hr"></div>
-            <p className="mut">Reminder: confirm each campsite is still active every three months to keep its approved badge.</p>
+            {d.confirmationDue ? (
+              <p className="mut" style={{ color: 'var(--warn)' }}>A campsite needs the three-month activity confirmation to keep its approved badge. <button className="btn s" style={{ marginTop: 8 }} onClick={() => navigate('/owner/campsites')}>Confirm now</button></p>
+            ) : (
+              <p className="mut">All campsites are confirmed active for the next three months.</p>
+            )}
           </div>
         </aside>
       </div>

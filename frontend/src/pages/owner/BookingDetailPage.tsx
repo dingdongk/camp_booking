@@ -1,18 +1,28 @@
-import { useLoaderData, useNavigate, type LoaderFunctionArgs } from 'react-router-dom'
-import { getBookingDetail } from '../../api/bookings'
+import { useLoaderData, useNavigate, useRevalidator, type LoaderFunctionArgs } from 'react-router-dom'
+import { getOwnerBooking, ownerBookingAction, type OwnerBookingAction } from '../../api/owner'
 import { Timeline } from '../../components/booking/Timeline'
 import { BookingBadge } from '../../components/ui/Badges'
 import { useFeedback } from '../../components/ui/Feedback'
 import { fmtDate, initials, vnd } from '../../utils/format'
 
 export async function loader({ params }: LoaderFunctionArgs) {
-  return getBookingDetail(params.id!)
+  return getOwnerBooking(params.id!)
 }
 
 export default function OwnerBookingDetailPage() {
   const { booking: b, timeline, placesLeft } = useLoaderData<typeof loader>()
   const navigate = useNavigate()
-  const { notConnected, confirm } = useFeedback()
+  const revalidator = useRevalidator()
+  const { toast, confirm } = useFeedback()
+
+  async function act(action: OwnerBookingAction, reason?: string) {
+    try {
+      await ownerBookingAction(b.id, action, reason)
+      revalidator.revalidate()
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not update this booking. Please try again.')
+    }
+  }
   const capNote = placesLeft >= b.guests
     ? `${placesLeft} places are free for every night of this stay; accepting leaves ${placesLeft - b.guests}.`
     : `Only ${placesLeft} places are free on at least one night — accepting would overbook the campsite.`
@@ -22,7 +32,17 @@ export default function OwnerBookingDetailPage() {
       <button className="bk" onClick={() => navigate('/owner/bookings')}>← Back to booking management</button>
       <div className="sec" style={{ marginTop: 8 }}>
         <div><h1 style={{ fontSize: 27 }}>Booking {b.ref}</h1><p className="mut" style={{ marginTop: 6 }}>{b.site.name} · requested {fmtDate(b.created)}</p></div>
-        <div className="row mla" style={{ marginLeft: 'auto' }}><BookingBadge status={b.status} /></div>
+        <div className="row mla" style={{ marginLeft: 'auto', gap: 9 }}>
+          <BookingBadge status={b.status} />
+          {b.actions.cancel && (
+            <button
+              className="btn d s"
+              onClick={() => confirm({ title: `Cancel booking ${b.ref}?`, body: `${b.camper.name} is told the booking at ${b.site.name} is cancelled and the places are released.`, ok: 'Cancel booking', danger: true, reasonLabel: 'Reason', onConfirm: (reason) => act('cancel', reason) })}
+            >
+              Cancel booking
+            </button>
+          )}
+        </div>
       </div>
       <div className="body" style={{ gap: 24, alignItems: 'flex-start', marginTop: 16 }}>
         <div className="main" style={{ flex: '999 1 520px' }}>
@@ -31,8 +51,8 @@ export default function OwnerBookingDetailPage() {
               <h3>This request needs your decision</h3>
               <p className="lead" style={{ marginTop: 8 }}>{capNote}</p>
               <div className="row" style={{ marginTop: 14 }}>
-                <button className="btn p" onClick={() => confirm({ title: `Accept ${b.ref}?`, body: `${b.guests} guests at ${b.site.name}, ${fmtDate(b.from)} → ${fmtDate(b.to)}.`, ok: 'Accept' })}>Accept request</button>
-                <button className="btn d" onClick={() => confirm({ title: `Reject ${b.ref}?`, body: `${b.camper.name} is told the campsite cannot take this booking.`, ok: 'Reject', danger: true })}>Reject request</button>
+                <button className="btn p" onClick={() => confirm({ title: `Accept ${b.ref}?`, body: `${b.guests} guests at ${b.site.name}, ${fmtDate(b.from)} → ${fmtDate(b.to)}.`, ok: 'Accept', onConfirm: () => act('accept') })}>Accept request</button>
+                <button className="btn d" onClick={() => confirm({ title: `Reject ${b.ref}?`, body: `${b.camper.name} is told the campsite cannot take this booking.`, ok: 'Reject', danger: true, reasonLabel: 'Reason', onConfirm: (reason) => act('reject', reason) })}>Reject request</button>
               </div>
             </div>
           )}
@@ -60,12 +80,11 @@ export default function OwnerBookingDetailPage() {
               <div className="card pad" style={{ boxShadow: 'none' }}>
                 <div className="row"><b>Camper arrival</b><span className={`${b.arrived ? 'bg ok' : 'bg mu'} mla`} style={{ marginLeft: 'auto' }}>{b.checkedIn ? 'Checked in' : b.arrived ? 'Arrival confirmed' : 'Not yet confirmed'}</span></div>
                 <p className="mut" style={{ marginTop: 7 }}>Confirm the check-in once the camper has arrived on site.</p>
-                {b.actions.checkin && <button className="btn p w" style={{ marginTop: 10 }} onClick={notConnected}>Confirm check-in</button>}
+                {b.actions.checkin && <button className="btn p w" style={{ marginTop: 10 }} onClick={() => act('check-in')}>Confirm check-in</button>}
               </div>
               <div className="card pad" style={{ boxShadow: 'none' }}>
                 <div className="row"><b>Check-out</b><span className={`${b.checkedOut ? 'bg ok' : 'bg mu'} mla`} style={{ marginLeft: 'auto' }}>{b.status === 'completed' ? 'Stay completed' : b.checkedOut ? 'Camper confirmed' : 'Not yet confirmed'}</span></div>
-                <p className="mut" style={{ marginTop: 7 }}>The camper confirms check-out; you can complete the stay from here.</p>
-                {b.actions.complete && <button className="btn a w" style={{ marginTop: 10 }} onClick={notConnected}>Mark stay completed</button>}
+                <p className="mut" style={{ marginTop: 7 }}>The camper confirms check-out; the stay completes automatically once it does.</p>
               </div>
             </div>
           </div>

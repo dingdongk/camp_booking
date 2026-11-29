@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useLoaderData } from 'react-router-dom'
 import { listUsers } from '../../api/admin'
 import { useFeedback } from '../../components/ui/Feedback'
+import type { UserRole } from '../../types/models'
+import { ROLE_LABEL } from '../../utils/labels'
 import { initials } from '../../utils/format'
 
 export async function loader() {
@@ -9,7 +11,8 @@ export async function loader() {
 }
 
 type UserRow = Awaited<ReturnType<typeof listUsers>>[number]
-const EMPTY_FORM = { name: '', email: '', role: 'Camper', st: 'Active', phone: '' }
+const EMPTY_FORM: { name: string; email: string; role: UserRole; st: string; phone: string } =
+  { name: '', email: '', role: 'camper', st: 'Active', phone: '' }
 
 export default function UsersPage() {
   const { users } = useLoaderData<typeof loader>()
@@ -30,7 +33,7 @@ export default function UsersPage() {
           <div className="fld" style={{ flex: '0 0 210px' }}><input className="inp" type="search" placeholder="Name or email" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} /></div>
           <div className="fld" style={{ flex: '0 0 150px' }}>
             <select className="inp" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>
-              <option value="all">All roles</option><option value="Camper">Campers</option><option value="Owner">Owners</option><option value="Administrator">Administrators</option>
+              <option value="all">All roles</option><option value="camper">Campers</option><option value="owner">Owners</option><option value="admin">Administrators</option>
             </select>
           </div>
           <div className="fld" style={{ flex: '0 0 150px' }}>
@@ -49,7 +52,7 @@ export default function UsersPage() {
               <tr key={u.id}>
                 <td><div className="row" style={{ gap: 9 }}><span className="av" style={{ width: 32, height: 32, fontSize: 11, background: u.color }}>{initials(u.name)}</span><span><b>{u.name}</b><div className="mut">{u.phone}</div></span></div></td>
                 <td>{u.email}</td>
-                <td><span className="bg mu">{u.role}</span></td>
+                <td><span className="bg mu">{ROLE_LABEL[u.role]}</span></td>
                 <td>{u.joined}</td>
                 <td>{u.activity}</td>
                 <td><span className={u.st === 'Active' ? 'bg ok' : 'bg er'}>{u.st}</span></td>
@@ -81,8 +84,8 @@ export default function UsersPage() {
             <div className="fld"><span className="lbl">Email *</span><input className="inp" type="email" value={form.data.email} onChange={(e) => setForm({ ...form, data: { ...form.data, email: e.target.value } })} /></div>
             <div className="row" style={{ gap: 14 }}>
               <div className="fld" style={{ flex: 1 }}><span className="lbl">Role *</span>
-                <select className="inp" value={form.data.role} onChange={(e) => setForm({ ...form, data: { ...form.data, role: e.target.value } })}>
-                  <option value="Camper">Camper</option><option value="Owner">Campsite owner</option><option value="Administrator">Administrator</option>
+                <select className="inp" value={form.data.role} onChange={(e) => setForm({ ...form, data: { ...form.data, role: e.target.value as typeof form.data.role } })}>
+                  <option value="camper">Camper</option><option value="owner">Campsite owner</option><option value="admin">Administrator</option>
                 </select>
               </div>
               <div className="fld" style={{ flex: 1 }}><span className="lbl">Status</span>
@@ -104,7 +107,7 @@ export default function UsersPage() {
           <div className="sec"><h3>User details</h3><button className="btn g s mla" style={{ marginLeft: 'auto' }} onClick={() => setViewing(null)}>Close</button></div>
           <div className="row" style={{ gap: 12, marginTop: 8 }}><span className="av" style={{ width: 46, height: 46, fontSize: 15 }}>{initials(viewing.name)}</span><div><b>{viewing.name}</b><div className="mut">{viewing.email}</div></div></div>
           <div className="kv" style={{ marginTop: 16 }}>
-            <span className="k">Role</span><span>{viewing.role}</span>
+            <span className="k">Role</span><span>{ROLE_LABEL[viewing.role]}</span>
             <span className="k">Status</span><span><span className={viewing.st === 'Active' ? 'bg ok' : 'bg er'}>{viewing.st}</span></span>
             <span className="k">Registered</span><span>{viewing.joined}</span>
             <span className="k">Phone</span><span>{viewing.phone}</span>

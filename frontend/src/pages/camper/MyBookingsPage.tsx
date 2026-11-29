@@ -17,8 +17,8 @@ type Tab = (typeof TABS)[number][0]
 function inTab(b: BookingView, tab: Tab) {
   const today = addDays(0)
   if (tab === 'all') return true
-  if (tab === 'confirmed') return ['confirmed', 'arrived', 'checkedin'].includes(b.status)
-  if (tab === 'upcoming') return ['confirmed', 'arrived', 'checkedin', 'pending'].includes(b.status) && b.to >= today
+  if (tab === 'confirmed') return ['confirmed', 'arrived', 'checked_in'].includes(b.status)
+  if (tab === 'upcoming') return ['confirmed', 'arrived', 'checked_in', 'pending'].includes(b.status) && b.to >= today
   if (tab === 'past') return b.to < today || b.status === 'completed'
   return b.status === tab
 }
@@ -30,7 +30,7 @@ export default function MyBookingsPage() {
   const [tab, setTab] = useState<Tab>('all')
   const [reviewing, setReviewing] = useState<BookingView | null>(null)
   const list = bookings.filter((b) => inTab(b, tab))
-  const upcoming = bookings.filter((b) => ['confirmed', 'arrived', 'checkedin'].includes(b.status)).length
+  const upcoming = bookings.filter((b) => ['confirmed', 'arrived', 'checked_in'].includes(b.status)).length
   const completed = bookings.filter((b) => b.status === 'completed').length
 
   return (
