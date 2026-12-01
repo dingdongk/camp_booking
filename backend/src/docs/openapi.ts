@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { dashboardResponse } from '../modules/admin/dashboard.service.js'
 import { forgotPasswordBody, loginBody, registerBody, resetPasswordBody } from '../modules/auth/schemas.js'
 
 // zod has a built-in JSON Schema generator; 'openapi-3.0' shapes it as an OpenAPI Schema Object directly.
@@ -23,12 +24,13 @@ export const openApiDocument = {
     description: 'Backend REST API. Request/response schemas for the auth module are generated from the zod schemas in modules/auth/schemas.ts.',
   },
   servers: [{ url: '/' }],
-  tags: [{ name: 'Auth' }, { name: 'Me' }, { name: 'Uploads' }, { name: 'Health' }, { name: 'AI Tools' }],
+  tags: [{ name: 'Auth' }, { name: 'Admin' }, { name: 'Me' }, { name: 'Uploads' }, { name: 'Health' }, { name: 'AI Tools' }],
   components: {
     securitySchemes: {
       bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
     },
     schemas: {
+      AdminDashboard: schema(dashboardResponse),
       LoginBody: schema(loginBody),
       RegisterBody: schema(registerBody),
       ForgotPasswordBody: schema(forgotPasswordBody),
@@ -106,6 +108,21 @@ export const openApiDocument = {
         tags: ['Health'],
         summary: 'Liveness check',
         responses: { '200': { description: 'OK', content: { 'application/json': { schema: { type: 'object', properties: { ok: { type: 'boolean' } } } } } } },
+      },
+    },
+    '/api/v1/admin/dashboard': {
+      get: {
+        tags: ['Admin'],
+        summary: 'Get platform dashboard statistics',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: {
+            description: 'Platform totals, moderation queues and booking trends',
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/AdminDashboard' } } },
+          },
+          401: errorResponse,
+          403: errorResponse,
+        },
       },
     },
     '/api/v1/me': {

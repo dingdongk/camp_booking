@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { auth } from './middleware/auth.js'
+import { adminDashboardRouter } from './modules/admin/dashboard.routes.js'
 import { authRouter } from './modules/auth/routes.js'
 import { ownerBookingsRouter, ownerCheckinRouter } from './modules/owner/bookings.routes.js'
 import { campsitesRouter } from './modules/owner/campsites.routes.js'
@@ -11,6 +12,7 @@ import { filesRouter } from './modules/uploads/routes.js'
 export const apiRouter = Router()
 
 apiRouter.use('/auth', authRouter)
+apiRouter.use('/admin/dashboard', adminDashboardRouter)
 apiRouter.use('/files', filesRouter)
 apiRouter.use('/owner/campsites', campsitesRouter)
 apiRouter.use('/owner/campsites', ownerVerificationRouter)

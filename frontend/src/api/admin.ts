@@ -1,26 +1,27 @@
-// Mock implementation. Backend team: replace with api<T>('/admin/...') from ./client.
-// No backend yet (see remove-all-mocks-master-plan.md): name, parameters and return type are the
-// contract the real admin API must match - only the body changed, from fake records to an
-// empty/zero result, so the frontend never shows fabricated data meanwhile.
+// Remaining Admin list functions use placeholders until their APIs are implemented.
 import type { Announcement, Campsite, Report, Review, User, VerificationRequest } from '../types/models'
+import { api } from './client'
 
-export async function getAdminDashboard() {
-  return {
-    users: 0,
-    campers: 0,
-    owners: 0,
-    sites: 0,
-    approved: 0,
-    pendingVerifications: 0,
-    openReports: 0,
-    flaggedReviews: 0,
-    draftAnnouncements: 0,
-    oldestVerification: null as { date: string; site: string } | null,
-    latestReport: null as { cat: string; site: string } | null,
-    chart: [] as [string, number][],
-    bookingStatus: [] as { label: string; color: string; n: number; pct: number }[],
-    activity: [] as { text: string; when: string; state: 'current' | 'todo' | 'done' }[],
-  }
+type AdminDashboard = {
+  users: number
+  campers: number
+  owners: number
+  sites: number
+  approved: number
+  bookings: number
+  pendingVerifications: number
+  openReports: number
+  flaggedReviews: number
+  draftAnnouncements: number
+  oldestVerification: { date: string; site: string } | null
+  latestReport: { cat: string; site: string } | null
+  chart: [string, number][]
+  bookingStatus: { label: string; color: string; n: number; pct: number }[]
+  activity: { text: string; when: string; state: 'current' | 'todo' | 'done' }[]
+}
+
+export function getAdminDashboard(): Promise<AdminDashboard> {
+  return api<AdminDashboard>('/admin/dashboard')
 }
 
 export async function listUsers(): Promise<(User & { activity: string })[]> {

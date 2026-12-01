@@ -8,6 +8,7 @@ test('GET /api/docs.json', async () => {
   expect(res.body.openapi).toBe('3.0.3')
   expect(Object.keys(res.body.paths)).toEqual([
     '/health',
+    '/api/v1/admin/dashboard',
     '/api/v1/me',
     '/api/v1/auth/login',
     '/api/v1/auth/register',

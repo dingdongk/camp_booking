@@ -11,6 +11,7 @@ const STEP_CLS = { done: 'it dn', current: 'it cu', todo: 'it' }
 export default function AdminDashboardPage() {
   const d = useLoaderData<typeof loader>()
   const navigate = useNavigate()
+  const maxMonthlyBookings = Math.max(1, ...d.chart.map(([, count]) => count))
 
   return (
     <div className="wrap">
@@ -30,10 +31,10 @@ export default function AdminDashboardPage() {
       <div className="body" style={{ gap: 20, alignItems: 'flex-start', marginTop: 20 }}>
         <div className="main" style={{ flex: '999 1 560px' }}>
           <div className="card pad24">
-            <div className="sec"><h3>Booking statistics</h3><span className="sub">Bookings created per month</span></div>
+            <div className="sec"><h3>Booking statistics</h3><span className="sub">{d.bookings} total bookings · Last 6 months</span></div>
             <div className="bars">
               {d.chart.map(([label, n]) => (
-                <div key={label} className="b"><span style={{ fontSize: 11, color: 'var(--muted)' }}>{n}</span><span className="bf" style={{ height: `${Math.round((n / 65) * 100)}%` }}></span><span className="bl">{label}</span></div>
+                <div key={label} className="b"><span style={{ fontSize: 11, color: 'var(--muted)' }}>{n}</span><span className="bf" style={{ height: `${Math.round((n / maxMonthlyBookings) * 75)}%`, minHeight: n === 0 ? 0 : undefined }}></span><span className="bl">{label}</span></div>
               ))}
             </div>
             <div className="hr"></div>
@@ -81,8 +82,9 @@ export default function AdminDashboardPage() {
           <div className="card pad24">
             <h3>Recent platform activity</h3>
             <div className="tl" style={{ marginTop: 14 }}>
-              {d.activity.map((a) => (
-                <div key={a.text} className={STEP_CLS[a.state]}><span className="dot"></span><div><div className="tx">{a.text}</div><div className="tm">{fmtDate(a.when)}</div></div></div>
+              {d.activity.length === 0 && <p className="mut">No recent activity.</p>}
+              {d.activity.map((a, index) => (
+                <div key={`${a.when}-${index}`} className={STEP_CLS[a.state]}><span className="dot"></span><div><div className="tx">{a.text}</div><div className="tm">{fmtDate(a.when)}</div></div></div>
               ))}
             </div>
           </div>
