@@ -130,6 +130,23 @@ table.tbl{width:100%;border-collapse:collapse;min-width:720px;font-size:13.5px}
 .tbl td{padding:12px 14px;border-bottom:1px solid #EEE7D8;vertical-align:middle}
 .tbl tr:last-child td{border-bottom:0}
 .tbl .ac{display:flex;gap:6px;flex-wrap:wrap}
+.admin-users-table-wrap{width:100%;border-radius:8px}
+.admin-users-table{width:100%;min-width:1120px;table-layout:fixed;border-collapse:collapse}
+.admin-users-col-name,.admin-users-col-email{width:16.4%}
+.admin-users-col-role,.admin-users-col-status{width:8.6%}
+.admin-users-col-registered{width:10.8%}
+.admin-users-col-seen{width:9.8%}
+.admin-users-col-actions{width:29.4%}
+.admin-users-table th{height:31px;padding:6px 14px;background:#EFEADC;color:#253D36;line-height:18px}
+.admin-users-table td{height:56px;padding:10px 14px;font-size:14px;line-height:1.35}
+.admin-users-table .bg{white-space:nowrap;min-height:28px}
+.admin-users-identity{display:flex;align-items:center;gap:9px;min-width:0}
+.admin-users-identity .av{flex:0 0 32px;width:32px;height:32px;font-size:11px}
+.admin-users-ellipsis{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.admin-users-date{white-space:nowrap}
+.admin-users-table .ac{align-items:center;flex-wrap:nowrap;gap:6px}
+.admin-users-table .ac .btn{white-space:nowrap}
+.admin-users-table-wrap:focus-visible{outline:2px solid var(--moss);outline-offset:2px}
 /* ---- tabs ---- */
 .tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line);margin-bottom:18px}
 .tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 14px;color:var(--muted);cursor:pointer;min-height:42px;font-weight:500}
@@ -215,6 +232,24 @@ table.tbl{width:100%;border-collapse:collapse;min-width:720px;font-size:13.5px}
 .ovl{position:fixed;inset:0;z-index:150;background:rgba(13,43,30,.5);display:flex;align-items:center;justify-content:center;padding:24px}
 .mod{background:var(--cream);border-radius:16px;max-width:460px;width:100%;padding:24px;box-shadow:0 24px 60px rgba(0,0,0,.3)}
 .mod.wide{max-width:720px}
+.admin-user-dialog,.admin-review-dialog{position:fixed;inset:0;margin:auto;width:calc(100% - 24px);max-width:600px;max-height:calc(100dvh - 24px);overflow:auto;color:inherit;border:1px solid var(--line)}
+.admin-review-dialog{max-width:720px}
+.admin-user-dialog::backdrop,.admin-review-dialog::backdrop{background:rgba(13,43,30,.5)}
+.admin-user-dialog .kv,.admin-review-dialog .kv{grid-template-columns:minmax(85px,1fr) minmax(0,2fr)}
+.admin-user-dialog .kv>span{overflow-wrap:anywhere}
+.campsite-dialog{position:fixed;inset:0;margin:auto;width:calc(100% - 24px);max-height:calc(100dvh - 24px);overflow:auto;color:inherit;border:1px solid var(--line)}
+.campsite-dialog-view{max-width:800px;padding:30px}
+.admin-dialog-header{display:flex;align-items:center;min-height:42px;padding-right:56px;margin-bottom:16px}
+.admin-dialog-header h3{overflow-wrap:anywhere}
+.admin-dialog-close{position:absolute;top:10px;right:10px;display:grid;place-items:center;width:36px;height:36px;border:1px solid #fecaca;border-radius:9px;background:#fff1f2;color:#b91c1c;cursor:pointer;transition:background-color .15s,border-color .15s}
+.admin-dialog-close span{font-size:26px;line-height:1;transform:translateY(-1px)}
+.admin-dialog-close:hover:not(:disabled){background:#ffe4e6;border-color:#fda4af}
+.admin-dialog-close:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+.admin-dialog-close:disabled{opacity:.55;cursor:wait}
+.campsite-dialog::backdrop{background:rgba(13,43,30,.5)}
+.campsite-dialog .kv{grid-template-columns:minmax(80px,1fr) minmax(0,2fr)}
+.campsite-dialog .kv>span{overflow-wrap:anywhere}
+@media(max-width:520px){.campsite-dialog{padding:16px}.campsite-dialog .g2{grid-template-columns:1fr}}
 .pg{display:flex;gap:6px;justify-content:center;align-items:center;margin-top:22px}
 .pg button{min-width:40px;min-height:40px;border:1px solid var(--line);background:var(--cream);border-radius:9px;cursor:pointer;font-weight:600;color:#36453D}
 .pg button.on{background:var(--forest);color:#F6F2E9;border-color:var(--forest)}

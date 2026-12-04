@@ -1,5 +1,7 @@
 const DAY = 86400000
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const DATE_OPTIONS = { dateStyle: 'medium', timeZone: 'Asia/Ho_Chi_Minh' } as const
+const DATE = new Intl.DateTimeFormat('en-GB', DATE_OPTIONS)
+const DATE_TIME = new Intl.DateTimeFormat('en-GB', { ...DATE_OPTIONS, timeStyle: 'short' })
 
 export function iso(d: Date): string {
   return d.toISOString().slice(0, 10)
@@ -17,10 +19,13 @@ export function parseDate(s: string): Date {
   return new Date(y, m - 1, d, 12)
 }
 
-export function fmtDate(s?: string): string {
-  if (!s) return '--'
-  const d = parseDate(s)
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
+export function fmtDate(value?: string | null, withTime = false): string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}(?:$|T)/.test(value)) return '--'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '--'
+  const dateOnly = value.length === 10
+  if (dateOnly && date.toISOString().slice(0, 10) !== value) return '--'
+  return (withTime && !dateOnly ? DATE_TIME : DATE).format(date)
 }
 
 export function nightsBetween(a?: string, b?: string): number {

@@ -57,7 +57,7 @@ export default function AdminDashboardPage() {
             <div className="grid g2" style={{ gap: 14 }}>
               <div className="card pad" style={{ boxShadow: 'none', borderColor: '#EBD3B0', background: '#FDF6EA' }}>
                 <div className="row"><b>Verification requests</b><span className="bg wa mla" style={{ marginLeft: 'auto' }}>{d.pendingVerifications} pending</span></div>
-                <p className="mut" style={{ marginTop: 7 }}>{d.oldestVerification ? `Oldest request submitted ${fmtDate(d.oldestVerification.date)} · ${d.oldestVerification.site}` : 'The queue is empty.'}</p>
+                <p className="mut" style={{ marginTop: 7 }}>{d.oldestVerification ? `Oldest request submitted ${fmtDate(d.oldestVerification.date, true)} · ${d.oldestVerification.site}` : 'The queue is empty.'}</p>
                 <button className="btn p s" style={{ marginTop: 10 }} onClick={() => navigate('/admin/verification')}>Review documents</button>
               </div>
               <div className="card pad" style={{ boxShadow: 'none', borderColor: '#EBC4C1', background: '#FBECEB' }}>
@@ -84,7 +84,7 @@ export default function AdminDashboardPage() {
             <div className="tl" style={{ marginTop: 14 }}>
               {d.activity.length === 0 && <p className="mut">No recent activity.</p>}
               {d.activity.map((a, index) => (
-                <div key={`${a.when}-${index}`} className={STEP_CLS[a.state]}><span className="dot"></span><div><div className="tx">{a.text}</div><div className="tm">{fmtDate(a.when)}</div></div></div>
+                <div key={`${a.when}-${index}`} className={STEP_CLS[a.state]}><span className="dot"></span><div><div className="tx">{a.text}</div><div className="tm">{fmtDate(a.when, true)}</div></div></div>
               ))}
             </div>
           </div>

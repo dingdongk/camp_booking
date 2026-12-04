@@ -1,9 +1,18 @@
 import { z } from 'zod'
+import { adminCampsiteEdit, adminCampsiteListing, adminCampsiteView } from '../modules/admin/campsites.schemas.js'
 import { dashboardResponse } from '../modules/admin/dashboard.service.js'
+import { adminReportAction, adminReportsView } from '../modules/admin/reports.schemas.js'
+import { adminReviewAction, adminReviewsView } from '../modules/admin/reviews.schemas.js'
+import { adminUserCreate, adminUserEdit, adminUserView, adminUsersList } from '../modules/admin/users.schemas.js'
+import { reviewVerificationBody, verificationListResponse } from '../modules/admin/verification.schemas.js'
 import { forgotPasswordBody, loginBody, registerBody, resetPasswordBody } from '../modules/auth/schemas.js'
 
 // zod has a built-in JSON Schema generator; 'openapi-3.0' shapes it as an OpenAPI Schema Object directly.
 const schema = (s: z.ZodType) => z.toJSONSchema(s, { target: 'openapi-3.0' })
+
+const adminCampsitePathId = { in: 'path', name: 'id', required: true, schema: { type: 'string', format: 'uuid' } }
+
+const adminUserPathId = { in: 'path', name: 'id', required: true, schema: { type: 'string', format: 'uuid' } }
 
 const errorResponse = {
   description: 'Error',
@@ -31,6 +40,19 @@ export const openApiDocument = {
     },
     schemas: {
       AdminDashboard: schema(dashboardResponse),
+      AdminReports: schema(adminReportsView),
+      AdminReportAction: schema(adminReportAction),
+      AdminReviews: schema(adminReviewsView),
+      AdminReviewAction: schema(adminReviewAction),
+      AdminUser: schema(adminUserView),
+      AdminUsersList: schema(adminUsersList),
+      AdminUserCreate: schema(adminUserCreate),
+      AdminUserEdit: schema(adminUserEdit),
+      AdminCampsite: schema(adminCampsiteView),
+      AdminCampsiteEdit: schema(adminCampsiteEdit),
+      AdminCampsiteListing: schema(adminCampsiteListing),
+      AdminVerificationList: schema(verificationListResponse),
+      AdminVerificationDecision: schema(reviewVerificationBody),
       LoginBody: schema(loginBody),
       RegisterBody: schema(registerBody),
       ForgotPasswordBody: schema(forgotPasswordBody),
@@ -122,6 +144,195 @@ export const openApiDocument = {
           },
           401: errorResponse,
           403: errorResponse,
+        },
+      },
+    },
+    '/api/v1/admin/campsites': {
+      get: {
+        tags: ['Admin'],
+        summary: 'List all campsite listings with owner and verification status',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { in: 'query', name: 'q', schema: { type: 'string' }, description: 'Campsite, owner or province' },
+          { in: 'query', name: 'listing', schema: { type: 'string', enum: ['listed', 'draft', 'hidden'] } },
+          { in: 'query', name: 'verification', schema: { type: 'string', enum: ['none', 'pending', 'approved', 'rejected'] } },
+        ],
+        responses: {
+          200: {
+            description: 'Campsites',
+            content: { 'application/json': { schema: { type: 'array', items: { $ref: '#/components/schemas/AdminCampsite' } } } },
+          },
+          400: errorResponse, 401: errorResponse, 403: errorResponse,
+        },
+      },
+    },
+    '/api/v1/admin/campsites/{id}': {
+      parameters: [adminCampsitePathId],
+      get: {
+        tags: ['Admin'],
+        summary: 'View any campsite, including drafts and hidden listings',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: 'Campsite details', content: { 'application/json': { schema: { $ref: '#/components/schemas/AdminCampsite' } } } },
+          400: errorResponse, 401: errorResponse, 403: errorResponse, 404: errorResponse,
+        },
+      },
+      patch: {
+        tags: ['Admin'],
+        summary: 'Correct campsite details',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: { $ref: '#/components/schemas/AdminCampsiteEdit' } } },
+        },
+        responses: { 204: { description: 'Updated' }, 400: errorResponse, 401: errorResponse, 403: errorResponse, 404: errorResponse, 409: errorResponse },
+      },
+      delete: {
+        tags: ['Admin'],
+        summary: 'Permanently delete a campsite without booking history',
+        security: [{ bearerAuth: [] }],
+        responses: { 204: { description: 'Deleted' }, 400: errorResponse, 401: errorResponse, 403: errorResponse, 404: errorResponse, 409: errorResponse },
+      },
+    },
+    '/api/v1/admin/campsites/{id}/listing': {
+      parameters: [adminCampsitePathId],
+      patch: {
+        tags: ['Admin'],
+        summary: 'Change campsite listing visibility',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: { $ref: '#/components/schemas/AdminCampsiteListing' } } },
+        },
+        responses: { 204: { description: 'Listing status updated' }, 400: errorResponse, 401: errorResponse, 403: errorResponse, 404: errorResponse },
+      },
+    },
+    '/api/v1/admin/users': {
+      get: {
+        tags: ['Admin'],
+        summary: 'List users with search, role, status and pagination',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { in: 'query', name: 'q', schema: { type: 'string', maxLength: 160 } },
+          { in: 'query', name: 'role', schema: { type: 'string', enum: ['camper', 'owner', 'admin'] } },
+          { in: 'query', name: 'status', schema: { type: 'string', enum: ['active', 'suspended'] } },
+          { in: 'query', name: 'page', schema: { type: 'integer', minimum: 1, default: 1 } },
+        ],
+        responses: {
+          200: { description: 'User page and account totals', content: { 'application/json': { schema: { $ref: '#/components/schemas/AdminUsersList' } } } },
+          400: errorResponse, 401: errorResponse, 403: errorResponse,
+        },
+      },
+      post: {
+        tags: ['Admin'],
+        summary: 'Create a Supabase Auth account and VietCamp profile',
+        security: [{ bearerAuth: [] }],
+        requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/AdminUserCreate' } } } },
+        responses: {
+          201: { description: 'Account created', content: { 'application/json': { schema: { type: 'object', properties: { id: { type: 'string', format: 'uuid' } }, required: ['id'] } } } },
+          400: errorResponse, 401: errorResponse, 403: errorResponse, 409: errorResponse, 502: errorResponse,
+        },
+      },
+    },
+    '/api/v1/admin/users/{id}': {
+      parameters: [adminUserPathId],
+      get: {
+        tags: ['Admin'],
+        summary: 'View account details',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: 'Account details', content: { 'application/json': { schema: { $ref: '#/components/schemas/AdminUser' } } } },
+          400: errorResponse, 401: errorResponse, 403: errorResponse, 404: errorResponse,
+        },
+      },
+      patch: {
+        tags: ['Admin'],
+        summary: 'Edit account details, change role or suspend/reactivate',
+        security: [{ bearerAuth: [] }],
+        requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/AdminUserEdit' } } } },
+        responses: { 204: { description: 'Account updated' }, 400: errorResponse, 401: errorResponse, 403: errorResponse, 404: errorResponse, 409: errorResponse, 502: errorResponse },
+      },
+      delete: {
+        tags: ['Admin'],
+        summary: 'Permanently delete a user without platform history',
+        security: [{ bearerAuth: [] }],
+        responses: { 204: { description: 'Account deleted' }, 400: errorResponse, 401: errorResponse, 403: errorResponse, 404: errorResponse, 409: errorResponse, 502: errorResponse },
+      },
+    },
+    '/api/v1/admin/reports': {
+      get: {
+        tags: ['Admin'],
+        summary: 'List reported campsites and their current status',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: 'Reports', content: { 'application/json': { schema: { $ref: '#/components/schemas/AdminReports' } } } },
+          401: errorResponse, 403: errorResponse,
+        },
+      },
+    },
+    '/api/v1/admin/reports/{id}': {
+      parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string', format: 'uuid' } }],
+      patch: {
+        tags: ['Admin'],
+        summary: 'Resolve, reject, request information or hide the reported campsite',
+        security: [{ bearerAuth: [] }],
+        requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/AdminReportAction' } } } },
+        responses: { 204: { description: 'Action saved and reporter notification recorded' }, 400: errorResponse, 401: errorResponse, 403: errorResponse, 404: errorResponse, 409: errorResponse },
+      },
+    },
+    '/api/v1/admin/reviews': {
+      get: {
+        tags: ['Admin'],
+        summary: 'List reviews with moderation status and booking verification',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: 'Reviews', content: { 'application/json': { schema: { $ref: '#/components/schemas/AdminReviews' } } } },
+          401: errorResponse, 403: errorResponse,
+        },
+      },
+    },
+    '/api/v1/admin/reviews/{id}': {
+      parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string', format: 'uuid' } }],
+      patch: {
+        tags: ['Admin'],
+        summary: 'Hide, restore or dismiss the flag on a review',
+        security: [{ bearerAuth: [] }],
+        requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/AdminReviewAction' } } } },
+        responses: { 204: { description: 'Review updated' }, 400: errorResponse, 401: errorResponse, 403: errorResponse, 404: errorResponse, 409: errorResponse },
+      },
+    },
+    '/api/v1/admin/verification': {
+      get: {
+        tags: ['Admin'],
+        summary: 'List campsite verification requests and documents',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: {
+            description: 'Verification queue',
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/AdminVerificationList' } } },
+          },
+          401: errorResponse,
+          403: errorResponse,
+        },
+      },
+    },
+    '/api/v1/admin/verification/{id}': {
+      patch: {
+        tags: ['Admin'],
+        summary: 'Approve, reject or reopen the latest campsite verification request',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string', format: 'uuid' } }],
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: { $ref: '#/components/schemas/AdminVerificationDecision' } } },
+        },
+        responses: {
+          204: { description: 'Decision saved' },
+          400: errorResponse,
+          401: errorResponse,
+          403: errorResponse,
+          404: errorResponse,
+          409: errorResponse,
         },
       },
     },
