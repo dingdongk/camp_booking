@@ -14,6 +14,7 @@ import * as Chat from './pages/public/ChatPage'
 import * as Login from './pages/public/LoginPage'
 import * as Register from './pages/public/RegisterPage'
 import * as ForgotPassword from './pages/public/ForgotPasswordPage'
+import * as ResetPassword from './pages/public/ResetPasswordPage'
 import * as Booking from './pages/camper/BookingPage'
 import * as BookingConfirmation from './pages/camper/BookingConfirmationPage'
 import * as CamperDashboard from './pages/camper/DashboardPage'
@@ -62,6 +63,7 @@ export const router = createBrowserRouter([
           page('login', Login),
           page('register', Register),
           page('forgot-password', ForgotPassword),
+          page('reset-password', ResetPassword),
         ],
       },
       {
