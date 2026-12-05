@@ -64,10 +64,10 @@ export default function ResetPasswordPage() {
         </p>
         
         {!token && (
-        <p role="alert" style={{ marginTop: 16 }}>
-            Your password reset link is invalid or expired.
-            Please request a new reset link.
-          </p>
+            <p role="alert" style={{ marginTop: 16 }}>
+                Your password reset link is invalid or expired.
+                Please request a new reset link.
+            </p>
         )}
 
         <form onSubmit={handleSubmit}>
