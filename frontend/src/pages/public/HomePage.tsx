@@ -45,8 +45,8 @@ export default function HomePage() {
       <section className="hero">
         <div className="in">
           <span className="bg" style={{ background: '#1B5740', borderColor: '#2E6B52', color: '#C9E3D5' }}>1,248 campsites · 6 regions · verified owners</span>
-          <h1 style={{ fontSize: 46, margin: '16px 0 12px', maxWidth: 760, color: '#fff' }}>Find your next campsite in Vietnam — from the pine hills of Da Lat to the karst valleys of Ninh Binh.</h1>
-          <p style={{ maxWidth: 620, color: '#C9DDD3', fontSize: 17 }}>Search real availability, compare facilities and capacity, then send a booking request directly to the campsite owner. No payment online — the owner confirms your stay.</p>
+          <h1 style={{ fontSize: 35, margin: '16px 0 12px', maxWidth: 800, color: '#fff' }}> Your next camping adventure <br></br> across Vietnam starts here</h1>
+          <p style={{ maxWidth: 630, color: '#C9DDD3', fontSize: 17 }}> Explore beautiful campsites across Vietnam, compare their amenities, check real time availability and submit booking request directly to campsite owners.</p>
           <div className="sbar" style={{ marginTop: 26, maxWidth: 960 }}>
             <div className="fld"><span className="lbl">Where to</span>
               <select className="inp" value={search.prov} onChange={(e) => setSearch({ ...search, prov: e.target.value })}>
@@ -70,7 +70,7 @@ export default function HomePage() {
           {d.featured.map((c) => <CampsiteCard key={c.id} site={c} fav={d.favorites.includes(c.id)} />)}
         </div>
 
-        <div className="sec" style={{ marginTop: 44 }}><h2>Popular camping destinations</h2><span className="sub">Where Vietnamese campers are heading this season</span></div>
+        <div className="sec" style={{ marginTop: 45 }}><h2>Popular camping destinations</h2><span className="sub">Where Vietnamese campers are heading this season</span></div>
         <div className="grid g3">
           {d.destinations.map((x) => (
             <button key={x.name} className="sc" style={{ cursor: 'pointer' }} onClick={toSearch}>
@@ -80,24 +80,24 @@ export default function HomePage() {
           ))}
         </div>
 
-        <div className="sec" style={{ marginTop: 44 }}><h2>Recommended for you</h2><span className="sub">Based on your saved campsites and past stays</span>
+        <div className="sec" style={{ marginTop: 45 }}><h2>Recommended for you</h2><span className="sub">Based on your saved campsites and past stays</span>
           <button className="btn s mla" onClick={() => navigate('/chat')}>Ask the AI assistant</button></div>
         <div className="grid g3">
           {d.recommended.map((c) => <CampsiteCard key={c.id} site={c} variant="compact" fav={d.favorites.includes(c.id)} />)}
         </div>
 
-        <div className="sec" style={{ marginTop: 44 }}><h2>Camping experiences</h2><span className="sub">Pick the kind of trip you want</span></div>
-        <div className="grid g4">
+        <div className="sec" style={{ marginTop: 45 }}><h2>Camping experiences</h2><span className="sub">Pick the kind of trip you want</span></div>
+        <div className="grid g4 experiences">
           {EXPERIENCES.map((k) => (
-            <button key={k.ab} className="card pad" style={{ textAlign: 'left', cursor: 'pointer' }} onClick={toSearch}>
-              <div style={{ width: 40, height: 40, borderRadius: 11, background: '#E4EFE8', color: '#13412E', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontFamily: "'Space Grotesk',sans-serif" }}>{k.ab}</div>
-              <h4 style={{ marginTop: 12 }}>{k.name}</h4>
+            <button key={k.ab} className="card pad" style={{ textAlign: 'center', cursor: 'pointer' }} onClick={toSearch}>
+              <div className="uiCard">{k.ab}</div>
+              <h4 style={{ marginTop: 10 }}>{k.name}</h4>
               <p className="mut" style={{ marginTop: 5 }}>{k.note}</p>
             </button>
           ))}
         </div>
 
-        <div className="grid g2" style={{ marginTop: 44 }}>
+        <div className="grid g2" style={{ marginTop: 45 }}>
           <div className="card pad24">
             <span className="bg ok">Approved campsite</span>
             <h3 style={{ marginTop: 12 }}>What approval means</h3>
@@ -120,14 +120,14 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div className="sec" style={{ marginTop: 44 }}><h2>Why campers use VietCamp</h2></div>
+        <div className="sec" style={{ marginTop: 45 }}><h2>Why campers use VietCamp</h2></div>
         <div className="grid g4">
           {BENEFITS.map((b) => (
             <div key={b.t} className="card pad"><h4>{b.t}</h4><p className="mut" style={{ marginTop: 6 }}>{b.d}</p></div>
           ))}
         </div>
 
-        <div className="sec" style={{ marginTop: 44 }}><h2>What campers say</h2><span className="sub">Reviews from stays completed through VietCamp</span>
+        <div className="sec" style={{ marginTop: 45 }}><h2>What campers say</h2><span className="sub">Reviews from stays completed through VietCamp</span>
           <button className="btn s mla" style={{ marginLeft: 'auto' }} onClick={toSearch}>Read more reviews</button></div>
         <div className="grid g3">
           {d.testimonials.map((t) => (

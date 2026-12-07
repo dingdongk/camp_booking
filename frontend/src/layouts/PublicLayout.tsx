@@ -56,27 +56,39 @@ function Footer() {
           <div className="brand" style={{ marginBottom: 12 }}><span className="mk">VC</span><span className="nm" style={{ color: '#fff' }}>VietCamp</span></div>
           <p>Vietnam's campsite directory and booking platform. Discover verified campsites, check real availability and send a booking request straight to the owner.</p>
         </div>
-        <div><h4>Discover</h4><ul>
-          <li><a href="#top">Featured campsites</a></li>
-          <li><a href="#top">Popular destinations</a></li>
-          <li><a href="#top">Interactive map</a></li>
-          <li><a href="#top">AI assistant</a></li>
-        </ul></div>
-        <div><h4>Campsite owners</h4><ul>
-          <li><a href="#top">List your campsite</a></li>
-          <li><a href="#top">Verification process</a></li>
-          <li><a href="#top">Availability &amp; capacity</a></li>
-          <li><a href="#top">Owner guidelines</a></li>
-        </ul></div>
-        <div><h4>Support</h4><ul>
-          <li><a href="#top">Help centre</a></li>
-          <li><a href="#top">Camping safety</a></li>
-          <li><a href="#top">Report a listing</a></li>
-          <li><a href="#top">Terms &amp; privacy</a></li>
-        </ul></div>
+        <div>
+          <h4>Discover</h4>
+          <ul>
+            <li><a className="ftrlinks" href="#top">Featured campsites</a></li>
+            <li><a className="ftrlinks" href="#top">Popular destinations</a></li>
+            <li><a className="ftrlinks" href="#top">Interactive map</a></li>
+            <li><a className="ftrlinks" href="#top">AI assistant</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h4>Campsite owners</h4>
+          <ul>
+            <li><a className="ftrlinks" href="#top">List your campsite</a></li>
+            <li><a className="ftrlinks" href="#top">Verification process</a></li>
+            <li><a className="ftrlinks" href="#top">Availability &amp; capacity</a></li>
+            <li><a className="ftrlinks" href="#top">Owner guidelines</a></li>
+          </ul>
+        </div>
+        
+        <div>
+          <h4>Support</h4>
+          <ul>
+            <li><a className="ftrlinks" href="#top">Help centre</a></li>
+            <li><a className="ftrlinks" href="#top">Camping safety</a></li>
+            <li><a className="ftrlinks" href="#top">Report a listing</a></li>
+            <li><a className="ftrlinks" href="#top">Terms &amp; privacy</a></li>
+          </ul>
+        </div>
       </div>
+      
       <div className="bot">
-        <span>© 2026 VietCamp — university project prototype</span>
+        <span>© 2026 VietCamp - RMIT University Undergraduate Project Prototype</span>
         <span className="mla" style={{ marginLeft: 'auto' }}>Da Lat · Vung Tau · Ninh Binh · Ha Giang · Lam Dong · Binh Thuan</span>
       </div>
     </footer>

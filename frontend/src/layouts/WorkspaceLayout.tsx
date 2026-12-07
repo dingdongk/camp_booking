@@ -8,10 +8,10 @@ const MENUS = {
   owner: {
     title: 'Owner workspace',
     items: [
-      ['/owner', 'Dashboard'], ['/owner/campsites', 'My campsites'], ['/owner/campsites/edit', 'Create / edit campsite'],
-      ['/owner/availability', 'Availability & capacity'], ['/owner/bookings', 'Booking management'],
-      ['/owner/check-in', 'Check-in / check-out'], ['/owner/verification', 'Verification documents'],
-      ['/owner/profile', 'Profile & settings'],
+      ['/owner', 'Dashboard'], ['/owner/campsites', 'My Campsites'], ['/owner/campsites/edit', 'Create / Edit Campsite'],
+      ['/owner/availability', 'Availability & Capacity'], ['/owner/bookings', 'Booking Management'],
+      ['/owner/check-in', 'Check In / Check Out'], ['/owner/verification', 'Verification Documents'],
+      ['/owner/profile', 'Profile & Settings'],
     ],
   },
   admin: {
@@ -44,9 +44,9 @@ export default function WorkspaceLayout({ role }: { role: keyof typeof MENUS }) 
           <NavButton key={to} to={to}>{label}</NavButton>
         ))}
         <div className="sh">Signed in</div>
-        <div style={{ display: 'flex', gap: 9, alignItems: 'center', padding: '4px 12px 10px' }}>
+        <div style={{display: 'flex', gap: 10, alignItems: 'center', padding: '4px 12px 10px'}}>
           <span className="av" style={{ background: '#E4EFE8', color: '#0D2B1E' }}>{user ? initials(user.fullName) : ''}</span>
-          <span style={{ fontSize: 13 }}>{user?.fullName}<br /><span style={{ color: '#86A596', fontSize: 12 }}>{user ? ROLE_LABEL[user.role] : ''}</span></span>
+          <span style={{fontSize: 15}}>{user?.fullName}<br /><span style={{ color: '#86A596', fontSize: 12 }}>{user ? ROLE_LABEL[user.role] : ''}</span></span>
         </div>
         <button onClick={handleLogOut} style={{ color: '#9FB6AA' }}>Log out</button>
       </aside>
