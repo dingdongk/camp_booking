@@ -7,6 +7,8 @@ import { ownerDashboardRouter } from './modules/owner/dashboard.routes.js'
 import { ownerVerificationRouter } from './modules/owner/verification.routes.js'
 import { profileRouter } from './modules/profile/routes.js'
 import { filesRouter } from './modules/uploads/routes.js'
+import { camperBookingsRouter } from './modules/camper/bookings.routes.js'
+import { publicCampsitesRouter } from './modules/campsites/campsites.routes.js'
 
 export const apiRouter = Router()
 
@@ -17,9 +19,13 @@ apiRouter.use('/owner/campsites', ownerVerificationRouter)
 apiRouter.use('/owner/bookings', ownerBookingsRouter)
 apiRouter.use('/owner/checkin', ownerCheckinRouter)
 apiRouter.use('/owner/dashboard', ownerDashboardRouter)
+apiRouter.use('/files', filesRouter)
+apiRouter.use('/campsites', publicCampsitesRouter)
 
 // Must come before the '/me' mount below: profileRouter's own auth middleware would otherwise
 // run a second time for an exact GET /me request falling through from an unmatched sub-route.
+apiRouter.use('/me/bookings', camperBookingsRouter)
+
 apiRouter.get('/me', auth, (req, res) => {
   res.json(req.user)
 })

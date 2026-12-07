@@ -4,23 +4,70 @@
 // empty/zero result, so the frontend never shows fabricated data meanwhile.
 import type { BookingView, CampsiteSummary, TimelineStep } from '../types/models'
 import { DEFAULT_SEARCH } from './campsites'
+import { api } from './client'
+import { getCampsiteDetail } from './campsites'
+import { getCamperProfile } from './profile'
 
 export async function getBookingDraft(
-  _siteId: string,
-): Promise<{ site: CampsiteSummary; search: typeof DEFAULT_SEARCH; contact: { name: string; phone: string; email: string } }> {
-  throw new Error('Not connected to a real backend yet.')
+  siteId: string,
+  search: typeof DEFAULT_SEARCH = DEFAULT_SEARCH,
+): Promise<{
+  site: CampsiteSummary
+  search: typeof DEFAULT_SEARCH
+  contact: { name: string; phone: string; email: string }
+}> {
+  const [detail, profile] = await Promise.all([
+    getCampsiteDetail(siteId, search.from.slice(0, 7)),
+    getCamperProfile(),
+  ])
+
+  return {
+    site: detail.site,
+    search,
+    contact: {
+      name: profile.name,
+      phone: profile.phone,
+      email: profile.email,
+    },
+  }
+}
+
+export async function createMyBooking(input: {
+  campsiteId: string
+  checkIn: string
+  checkOut: string
+  guests: number
+  contactName: string
+  contactPhone: string
+  contactEmail: string
+  arrivalWindow: string
+  gear: string
+  note?: string
+}): Promise<BookingView> {
+  return api<BookingView>('/me/bookings', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
+export async function cancelMyBooking(id: string): Promise<{ ok: boolean }> {
+  return api(`/me/bookings/${id}/cancel`, {
+    method: 'POST',
+  })
 }
 
 export async function getBooking(_id: string): Promise<BookingView> {
   throw new Error('Not connected to a real backend yet.')
 }
 
-export async function getBookingDetail(_id: string): Promise<{ booking: BookingView; timeline: TimelineStep[]; placesLeft: number }> {
-  throw new Error('Not connected to a real backend yet.')
+export async function getBookingDetail(
+  id: string,
+): Promise<{ booking: BookingView; timeline: TimelineStep[]; placesLeft: number }> {
+  return api(`/me/bookings/${id}`)
 }
 
 export async function listMyBookings(): Promise<BookingView[]> {
-  return []
+  return api('/me/bookings')
 }
 
 export async function getCamperDashboard() {

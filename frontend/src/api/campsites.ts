@@ -14,23 +14,28 @@ export interface SearchParams {
 
 export const DEFAULT_SEARCH: SearchParams = { from: addDays(6), to: addDays(8), guests: 4 }
 
-export async function getFilterOptions(): Promise<{ provinces: string[]; facilities: string[]; accessibility: string[]; categories: string[] }> {
-  return { provinces: [], facilities: [], accessibility: [], categories: [] }
+export async function getFilterOptions(): Promise<{
+  provinces: string[]
+  facilities: string[]
+  accessibility: string[]
+  categories: string[]
+}> {
+  return api('/campsites/options')
 }
 
 export async function listCampsites(_p: SearchParams = DEFAULT_SEARCH): Promise<CampsiteSummary[]> {
-  return []
+  return api('/campsites')
 }
 
-export async function getHome() {
-  return {
-    featured: [] as CampsiteSummary[],
-    recommended: [] as CampsiteSummary[],
-    destinations: [] as { name: string; count: number }[],
-    testimonials: [] as (Review & { author: string; siteName: string })[],
-    siteCount: 0,
-    provCount: 0,
-  }
+export async function getHome(): Promise<{
+  featured: CampsiteSummary[]
+  recommended: CampsiteSummary[]
+  destinations: { name: string; count: number }[]
+  testimonials: (Review & { author: string; siteName: string })[]
+  siteCount: number
+  provCount: number
+}> {
+  return api('/campsites/home')
 }
 
 // Owner-only self-preview (see .claude/todolist/campsite-owner-view.md): backed by
@@ -46,7 +51,7 @@ export async function getCampsiteDetail(
   similar: CampsiteSummary[]
   calendar: CalendarDay[]
 }> {
-  return api(`/owner/campsites/${id}/view?month=${month}`)
+  return api(`/campsites/${id}?month=${month}`)
 }
 
 export async function getMapPoints(): Promise<MapPoint[]> {
