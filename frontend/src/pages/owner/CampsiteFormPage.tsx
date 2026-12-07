@@ -16,9 +16,6 @@ const PHOTO_HUES = ['#2F5D3A', '#3E6B4F', '#6B5A38', '#2B4A5E']
 const DOC_STATUS: Record<string, [string, string]> = { approved: ['bg ok', 'Approved'], pending: ['bg wa', 'Pending'], rejected: ['bg er', 'Rejected'] }
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024
 
-/** A photo picked in this form, before it is ever sent to the backend: either an untouched
- * existing one (`path`/`url` already real) or a freshly-chosen local file (preview only, no
- * upload happens until Save — see save() below). */
 type PhotoState = { isCover: boolean; sortOrder: number } & (
   | { kind: 'existing'; path: string; url: string }
   | { kind: 'pending'; file: File; previewUrl: string }
@@ -28,8 +25,6 @@ function photoKey(p: PhotoState): string {
   return p.kind === 'existing' ? p.path : p.previewUrl
 }
 
-/** Mirrors the backend's sniffMime() (sniff.ts): identifies the file by its real leading bytes,
- * never by its declared type or extension, so a renamed non-image is rejected instantly. */
 async function sniffImageMime(file: File): Promise<string | null> {
   const head = new Uint8Array(await file.slice(0, 12).arrayBuffer())
   if (head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return 'image/jpeg'
@@ -73,8 +68,6 @@ export default function CampsiteFormPage() {
   const previewPhoto = c.photos.find((p) => p.isCover) ?? c.photos[0]
   const previewSrc = previewPhoto ? (previewPhoto.kind === 'existing' ? previewPhoto.url : previewPhoto.previewUrl) : null
 
-  // Selecting a photo never uploads anything - it only checks the file (real bytes + size) and
-  // shows a local preview. The file is only read and sent when Save is pressed (see save()).
   async function addPhotos(files: FileList | null) {
     if (!files?.length) return
     const accepted: PhotoState[] = []
@@ -113,6 +106,7 @@ export default function CampsiteFormPage() {
 
   function validateFields(): string | null {
     if (!c.name.trim()) return 'Campsite name is required.'
+    if (!c.desc.trim()) return 'Short description is required.'
     if (!c.prov.trim()) return 'Province / city is required.'
     if (!c.addr.trim()) return 'Full address is required.'
     if (!c.lat.trim() || Number.isNaN(lat) || lat < -90 || lat > 90) return 'Latitude is required and must be between -90 and 90.'
@@ -133,7 +127,6 @@ export default function CampsiteFormPage() {
       const photos: CampsitePhotoInput[] = []
       for (const p of c.photos) {
         if (p.kind === 'existing') photos.push({ kind: 'existing', path: p.path, isCover: p.isCover, sortOrder: p.sortOrder })
-        // Drafts never touch Storage - a pending file is only read and sent when publishing.
         else if (listingStatus === 'listed') photos.push({ kind: 'new', data: await readAsBase64(p.file), isCover: p.isCover, sortOrder: p.sortOrder })
       }
       const { skippedPhotos } = await saveCampsite(s?.id, {

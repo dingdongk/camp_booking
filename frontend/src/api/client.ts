@@ -18,9 +18,6 @@ export class ApiError extends Error {
 async function send<T>(path: string, init: RequestInit): Promise<T> {
   const token = getAccessToken()
   const headers = new Headers(init.headers)
-  // A file upload sends its body as a Blob (see api/uploads.ts) and must not get this default:
-  // the browser sets the real Content-Type from the Blob itself, which the backend needs intact
-  // to tell a file upload from a JSON request.
   if (!(init.body instanceof Blob)) headers.set('Content-Type', 'application/json')
   if (token) headers.set('Authorization', `Bearer ${token}`)
 
@@ -44,7 +41,6 @@ async function send<T>(path: string, init: RequestInit): Promise<T> {
   throw err
 }
 
-/** Calls the backend with the current access token; refreshes the session once and retries on a stale token. */
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers)
   headers.set('X-Request-ID', requestId(headers.get('X-Request-ID')))

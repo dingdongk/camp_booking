@@ -1,7 +1,3 @@
-// Mock implementation. Backend team: replace each body with api<T>('/campsites...') from ./client.
-// No backend yet (see remove-all-mocks-master-plan.md): name, parameters and return type are the
-// contract the real public search/detail API must match - only the body changed, from fake
-// records to an empty/zero result, so the frontend never shows fabricated data meanwhile.
 import type { CalendarDay, CampsiteSummary, MapPoint, Review } from '../types/models'
 import { addDays } from '../utils/format'
 import { api } from './client'
@@ -33,8 +29,6 @@ export async function getHome() {
   }
 }
 
-// Owner-only self-preview (see .claude/todolist/campsite-owner-view.md): backed by
-// GET /owner/campsites/:id/view, not a public detail endpoint. `similar` is always empty here.
 export async function getCampsiteDetail(
   id: string,
   month: string,

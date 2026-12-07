@@ -13,7 +13,6 @@ export async function loader() {
 
 const PER_PAGE = 6
 
-// Static UI: filter and sort controls are shown but do not filter yet — the backend search endpoint will.
 export default function SearchPage() {
   const { results, options, favorites } = useLoaderData<typeof loader>()
   const navigate = useNavigate()

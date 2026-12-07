@@ -1,9 +1,9 @@
 import { pool } from '../../db/pool.js'
 import { httpError } from '../../utils/errors.js'
+import type { Condition } from './schemas.js'
 
-// These queries only ever touch public_campsites / campsite_availability() - the AI never
-// gets bookings, profiles or chat data (BR-AI-02).
 const SEARCH_LIMIT = 20
+const CANDIDATE_LIMIT = 50
 
 type PublicCampsiteRow = {
   id: string
@@ -106,6 +106,145 @@ export async function searchCampsites(q: SearchParams) {
     params,
   )
   return rows.map(toView)
+}
+
+type ResolvedChunkRow = {
+  id: string
+  campsite_id: string
+  segment_type: string | null
+  section_key: string
+  chunk_index: number
+  content: string
+}
+
+export async function resolveCampsiteChunks(ids: string[]) {
+  const { rows } = await pool.query<ResolvedChunkRow>(
+    `select s.id, s.campsite_id, s.segment_type, s.section_key, s.chunk_index, s.content
+       from campsite_search_chunks s
+       join campsites c on c.id = s.campsite_id
+      where s.id = any($1)
+        and s.indexed_at is not null
+        and s.indexed_hash = s.embedding_input_hash
+        and c.listing_status = 'listed'`,
+    [ids],
+  )
+  return {
+    chunks: rows.map((r) => ({
+      id: r.id,
+      campsiteId: r.campsite_id,
+      segmentType: r.segment_type,
+      sectionKey: r.section_key,
+      chunkIndex: r.chunk_index,
+      content: r.content,
+    })),
+  }
+}
+
+const NUMERIC_OP_SYMBOL: Record<string, string> = { eq: '=', lt: '<', lte: '<=', gt: '>', gte: '>=' }
+
+/** Maps one validated DSL condition to a static SQL boolean fragment + bind params. The column
+ * name always comes from `condition.field`, one of the enum literals zod already validated, never
+ * raw user text, so it is safe to interpolate directly as an identifier. */
+function compileCondition(condition: Condition, params: unknown[]): { passedSql: string; actualSql: string } {
+  switch (condition.field) {
+    case 'base_price_vnd':
+    case 'max_capacity':
+    case 'area_ha':
+    case 'avg_rating':
+    case 'review_count': {
+      const column = condition.field
+      if (condition.op === 'between') {
+        params.push(condition.min, condition.max)
+        return { passedSql: `${column} is not null and ${column} between $${params.length - 1} and $${params.length}`, actualSql: column }
+      }
+      params.push(condition.value)
+      return { passedSql: `${column} is not null and ${column} ${NUMERIC_OP_SYMBOL[condition.op]} $${params.length}`, actualSql: column }
+    }
+    case 'province':
+    case 'district':
+    case 'category': {
+      const column = condition.field
+      if (condition.op === 'eq') {
+        params.push(condition.value)
+        return { passedSql: `${column} = $${params.length}`, actualSql: column }
+      }
+      params.push(condition.values)
+      return { passedSql: `${column} = any($${params.length})`, actualSql: column }
+    }
+    case 'facilities':
+    case 'accessibility': {
+      const column = condition.field
+      params.push(condition.values)
+      const op =
+        condition.op === 'contains_all' ? `${column} @> $${params.length}::text[]`
+        : condition.op === 'contains_any' ? `${column} && $${params.length}::text[]`
+        : `not (${column} && $${params.length}::text[])`
+      return { passedSql: op, actualSql: column }
+    }
+    case 'is_verified':
+      params.push(condition.value)
+      return { passedSql: `is_verified = $${params.length}`, actualSql: 'is_verified' }
+  }
+}
+
+export async function searchCandidates(body: { lexicalTerms?: string[]; conditions?: Condition[] }) {
+  const params: unknown[] = []
+  const where: string[] = []
+  let rankSql = 'null'
+
+  if (body.lexicalTerms?.length) {
+    const queryParts = body.lexicalTerms.map((term) => {
+      params.push(term)
+      return `plainto_tsquery('simple', $${params.length})`
+    })
+    const combined = `(${queryParts.join(' || ')})`
+    const vector = `to_tsvector('simple', coalesce(name,'') || ' ' || coalesce(description,''))`
+    where.push(`${vector} @@ ${combined}`)
+    rankSql = `ts_rank(${vector}, ${combined})`
+  }
+
+  for (const condition of body.conditions ?? []) {
+    where.push(compileCondition(condition, params).passedSql)
+  }
+
+  const whereSql = where.length ? `where ${where.join(' and ')}` : ''
+  const orderSql = body.lexicalTerms?.length ? `${rankSql} desc` : 'is_verified desc, review_count desc'
+  const { rows } = await pool.query<{ id: string; lexical_rank: string | null }>(
+    `select id, ${rankSql} as lexical_rank from public_campsites ${whereSql} order by ${orderSql} limit ${CANDIDATE_LIMIT}`,
+    params,
+  )
+  return { candidates: rows.map((r) => ({ campsiteId: r.id, lexicalRank: r.lexical_rank === null ? null : Number(r.lexical_rank) })) }
+}
+
+export async function hydrateCampsites(campsiteIds: string[], conditions: Condition[] = []) {
+  const params: unknown[] = [campsiteIds]
+  const selectParts = conditions.map((condition, i) => {
+    const { passedSql, actualSql } = compileCondition(condition, params)
+    return `(${passedSql}) as cond_${i}_passed, (${actualSql}) as cond_${i}_actual`
+  })
+  const select = ['*', ...selectParts].join(', ')
+  const { rows } = await pool.query<PublicCampsiteRow & Record<string, unknown>>(
+    `select ${select} from public_campsites where id = any($1)`,
+    params,
+  )
+  const checkedAt = new Date().toISOString()
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  return {
+    results: campsiteIds.map((id) => {
+      const row = byId.get(id)
+      if (!row) return { campsiteId: id, current: null, conditionChecks: [] }
+      return {
+        campsiteId: id,
+        current: { ...toView(row), checkedAt },
+        conditionChecks: conditions.map((condition, i) => ({
+          field: condition.field,
+          op: condition.op,
+          passed: Boolean(row[`cond_${i}_passed`]),
+          actual: row[`cond_${i}_actual`] ?? null,
+        })),
+      }
+    }),
+  }
 }
 
 export async function getCampsite(id: string) {

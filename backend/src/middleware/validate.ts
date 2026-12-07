@@ -4,7 +4,6 @@ import { httpError } from '../utils/errors.js'
 
 type Schemas = { body?: ZodType; query?: ZodType; params?: ZodType }
 
-// Express 5 makes req.query read-only, so only the parsed body replaces the original.
 export const validate = (schemas: Schemas) => (req: Request, _res: Response, next: NextFunction) => {
   for (const part of ['params', 'query', 'body'] as const) {
     const schema = schemas[part]

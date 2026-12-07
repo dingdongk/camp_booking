@@ -12,11 +12,10 @@ export function refreshCookieOptions() {
     sameSite: 'strict' as const,
     secure: env.COOKIE_SECURE,
     path: REFRESH_COOKIE_PATH,
-    maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days; Supabase itself decides when the refresh token actually stops working
+    maxAge: 30 * 24 * 60 * 60 * 1000,
   }
 }
 
-// A fresh client per call, never persisting a session on the backend: each login/refresh is one user's session.
 function supabaseAuth() {
   if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) {
     throw new Error('SUPABASE_URL and SUPABASE_SECRET_KEY must be set to use authentication.')
@@ -28,7 +27,6 @@ function supabaseAuth() {
 
 type Session = { access_token: string; refresh_token: string; expires_at?: number; user: { id: string } }
 
-/** Loads the profile for a freshly issued session and refuses it if the account is gone or suspended. */
 async function sessionResult(client: ReturnType<typeof supabaseAuth>, session: Session) {
   const profile = await loadProfile(session.user.id)
   if (!profile) throw httpError(401, 'invalid_token', 'This account no longer exists.')
@@ -78,7 +76,6 @@ export async function register(input: { email: string; password: string; fullNam
 export async function forgotPassword(email: string) {
   const client = supabaseAuth()
   const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: `${env.FRONTEND_URL}/reset-password` })
-  // Always looks the same to the caller either way, so no one can use this to find out which emails are registered.
   if (error) console.error('forgot-password request failed (not reported to the caller):', error.message)
 }
 

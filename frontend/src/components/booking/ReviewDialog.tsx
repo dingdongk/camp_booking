@@ -11,7 +11,6 @@ function Stars({ value, onChange, label }: { value: number; onChange: (n: number
   )
 }
 
-/** Review composer shared by My bookings, Booking details and My reviews. */
 export function ReviewDialog({ site, dates, onClose }: { site: string; dates: string; onClose: () => void }) {
   const { notConnected } = useFeedback()
   const [rv, setRv] = useState({ rating: 0, clean: 0, infra: 0, text: '' })

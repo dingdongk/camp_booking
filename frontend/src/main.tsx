@@ -12,7 +12,6 @@ if (import.meta.hot) import.meta.hot.dispose(disposeLogging)
 createRoot(document.getElementById('root')!, {
   onUncaughtError: (error) => {
     reportRuntimeError('react.uncaught_error', error)
-    // Preserve the browser's usual uncaught-error reporting.
     window.reportError(error)
   },
   onCaughtError: (error) => reportRuntimeError('react.caught_error', error),

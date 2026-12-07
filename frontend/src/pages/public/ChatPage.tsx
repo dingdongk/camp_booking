@@ -7,7 +7,6 @@ export async function loader() {
   return { messages: await getChatIntro() }
 }
 
-// Static UI: the conversation, extracted filters and matches will come from the chat REST endpoint.
 export default function ChatPage() {
   const { messages } = useLoaderData<typeof loader>()
   const { notConnected } = useFeedback()

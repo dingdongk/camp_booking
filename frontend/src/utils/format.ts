@@ -5,7 +5,6 @@ export function iso(d: Date): string {
   return d.toISOString().slice(0, 10)
 }
 
-/** Date n days from today as YYYY-MM-DD (noon avoids timezone day shifts). */
 export function addDays(n: number): string {
   const d = new Date()
   d.setHours(12, 0, 0, 0)
@@ -40,7 +39,6 @@ export function initials(s: string): string {
 export const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
-/** 'YYYY-MM' of the current month */
 export function currentMonth(): string {
   const n = new Date()
   return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`
@@ -52,7 +50,6 @@ export function shiftMonth(month: string, by: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 }
 
-/** Empty cells before day 1 so the month grid starts on Monday. */
 export function leadingBlanks(month: string): number {
   const [y, m] = month.split('-').map(Number)
   return (new Date(y, m - 1, 1).getDay() + 6) % 7

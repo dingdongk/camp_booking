@@ -2,8 +2,6 @@ import * as storage from '../../db/storage.js'
 import type { Profile } from '../../middleware/auth.js'
 import { httpError } from '../../utils/errors.js'
 
-// Extension used by every module that writes storage object names; used in reverse here to
-// recover the Content-Type when serving a file back out (we never trust a client-supplied name).
 const EXT: Record<string, string> = {
   'image/jpeg': 'jpg',
   'image/png': 'png',

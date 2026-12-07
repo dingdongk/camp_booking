@@ -25,7 +25,6 @@ campsitesRouter.get('/', async (req, res) => {
   res.json(await listCampsites(req.user!.id))
 })
 
-// Must come before '/:id' or 'options' would be parsed as an id.
 campsitesRouter.get('/options', async (_req, res) => {
   res.json(await getOptions())
 })
@@ -43,7 +42,6 @@ campsitesRouter.get('/:id', validate({ params: campsiteIdParams }), async (req, 
   res.json(await getCampsite(req.user!.id, req.params.id as string))
 })
 
-// Owner-only self-preview (see campsite-owner-view.md) - never the public detail page.
 campsitesRouter.get('/:id/view', validate({ params: campsiteIdParams, query: campsiteViewQuery }), async (req, res) => {
   res.json(await getCampsiteView(req.user!.id, req.params.id as string, req.query.month as string))
 })

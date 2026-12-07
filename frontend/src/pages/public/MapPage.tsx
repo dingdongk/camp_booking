@@ -19,7 +19,6 @@ function gmaps(p: MapPoint) {
   return `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`
 }
 
-// Static UI: region / show selects are displayed but the backend will do the filtering.
 export default function MapPage() {
   const { points, provinces } = useLoaderData<typeof loader>()
   const navigate = useNavigate()

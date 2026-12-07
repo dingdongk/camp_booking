@@ -31,5 +31,6 @@ docker compose logs --since 5m ai backend | Select-String 'trace-demo-001'
 ```
 
 Use `uv run pytest` for request/tool/concurrency/error and existing ADK tests. Model credentials
-are not needed for these tests. A backend-to-AI chat transport is not implemented yet, so full
-frontend → backend → AI chat tracing becomes available only after that transport forwards the ID.
+are not needed for these tests - agent/search tests use a fake model and mocked Vertex AI clients.
+`POST /internal/chat` (ADK agent) and `POST /internal/search/campsites` (structured, no LLM) exist
+for backend/Swagger use; there is still no public frontend chat transport or persistence.

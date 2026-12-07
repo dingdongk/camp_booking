@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { forgotPasswordBody, loginBody, registerBody, resetPasswordBody } from '../modules/auth/schemas.js'
+import { createBookingBody } from '../modules/bookings/schemas.js'
+import { campsiteBody } from '../modules/owner/campsites.schemas.js'
 
-// zod has a built-in JSON Schema generator; 'openapi-3.0' shapes it as an OpenAPI Schema Object directly.
 const schema = (s: z.ZodType) => z.toJSONSchema(s, { target: 'openapi-3.0' })
 
 const errorResponse = {
@@ -13,8 +14,6 @@ const errorResponse = {
   },
 }
 
-// Convention for new modules: add their zod schemas to components.schemas and a path entry here,
-// in the same change that adds the route — see .claude/todolist (Swagger task) for the rationale.
 export const openApiDocument = {
   openapi: '3.0.3',
   info: {
@@ -23,7 +22,7 @@ export const openApiDocument = {
     description: 'Backend REST API. Request/response schemas for the auth module are generated from the zod schemas in modules/auth/schemas.ts.',
   },
   servers: [{ url: '/' }],
-  tags: [{ name: 'Auth' }, { name: 'Me' }, { name: 'Uploads' }, { name: 'Health' }, { name: 'AI Tools' }],
+  tags: [{ name: 'Auth' }, { name: 'Me' }, { name: 'Uploads' }, { name: 'Health' }, { name: 'AI Tools' }, { name: 'Owner Campsites' }, { name: 'Bookings (test utility)' }, { name: 'Chat (test utility, live GCP cost)' }],
   components: {
     securitySchemes: {
       bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
@@ -97,6 +96,78 @@ export const openApiDocument = {
           isClosed: { type: 'boolean' },
         },
         required: ['day', 'capacity', 'booked', 'remaining', 'isClosed'],
+      },
+      CampsiteBody: schema(campsiteBody),
+      CreateBookingBody: schema(createBookingBody),
+      Campsite: {
+        type: 'object',
+        description: "The owner's own view of one of their campsites (GET/POST/PUT response).",
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          name: { type: 'string' },
+          province: { type: 'string' },
+          district: { type: 'string', nullable: true },
+          address: { type: 'string' },
+          latitude: { type: 'number' },
+          longitude: { type: 'number' },
+          category: { type: 'string', enum: ['forest_mountain', 'beachfront', 'lakeside', 'glamping', 'family_friendly'] },
+          description: { type: 'string' },
+          areaHa: { type: 'number', nullable: true },
+          basePriceVnd: { type: 'integer' },
+          maxCapacity: { type: 'integer' },
+          services: { type: 'array', items: { type: 'string' } },
+          listingStatus: { type: 'string', enum: ['draft', 'listed', 'hidden'] },
+          amenityIds: { type: 'array', items: { type: 'integer' } },
+          photos: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                path: { type: 'string' },
+                url: { type: 'string' },
+                isCover: { type: 'boolean' },
+                sortOrder: { type: 'integer' },
+              },
+            },
+          },
+          stayOptions: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                name: { type: 'string' },
+                description: { type: 'string', nullable: true },
+                priceVnd: { type: 'integer' },
+                sortOrder: { type: 'integer' },
+              },
+            },
+          },
+          nearbyPlaces: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: { name: { type: 'string' }, distanceLabel: { type: 'string' } },
+            },
+          },
+        },
+      },
+      CampsiteOptions: {
+        type: 'object',
+        description: 'Form options for creating/editing a campsite.',
+        properties: {
+          provinces: { type: 'array', items: { type: 'string' } },
+          categories: {
+            type: 'array',
+            items: { type: 'object', properties: { value: { type: 'string' }, label: { type: 'string' } } },
+          },
+          amenities: {
+            type: 'object',
+            properties: {
+              facility: { type: 'array', items: { type: 'object', properties: { id: { type: 'integer' }, name: { type: 'string' } } } },
+              accessibility: { type: 'array', items: { type: 'object', properties: { id: { type: 'integer' }, name: { type: 'string' } } } },
+            },
+          },
+        },
       },
     },
   },
@@ -232,6 +303,104 @@ export const openApiDocument = {
         },
       },
     },
+    '/internal/tools/search-candidates': {
+      post: {
+        tags: ['AI Tools'],
+        summary: 'WP23: lexical candidate search with a validated condition DSL',
+        description: 'Not called by the frontend - authenticated with TOOL_API_TOKEN. Ranks listed campsites by ' +
+          'full-text match against `lexicalTerms`, filtered by `conditions` (a static field/operator allowlist ' +
+          'compiled to parameterized SQL - never raw text from the AI).',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  lexicalTerms: { type: 'array', items: { type: 'string' }, maxItems: 12 },
+                  conditions: { type: 'array', maxItems: 20, items: { type: 'object' } },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': {
+            description: 'Candidate campsite ids ranked by lexical relevance (null rank when no lexicalTerms given)',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    candidates: {
+                      type: 'array',
+                      items: { type: 'object', properties: { campsiteId: { type: 'string', format: 'uuid' }, lexicalRank: { type: 'number', nullable: true } } },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '400': errorResponse,
+          '401': errorResponse,
+        },
+      },
+    },
+    '/internal/tools/campsites/hydrate': {
+      post: {
+        tags: ['AI Tools'],
+        summary: 'WP23: batch-read current facts for campsites and check hard conditions against them',
+        description: 'Not called by the frontend - authenticated with TOOL_API_TOKEN. Always reads PostgreSQL at ' +
+          'call time; `checkedAt` on each result is the read timestamp, not a guarantee the data stays unchanged.',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['campsiteIds'],
+                properties: {
+                  campsiteIds: { type: 'array', items: { type: 'string', format: 'uuid' }, minItems: 1, maxItems: 100 },
+                  conditions: { type: 'array', maxItems: 20, items: { type: 'object' } },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': {
+            description: 'One result per requested id, in order; current is null if the id is missing, draft, or hidden',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    results: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        properties: {
+                          campsiteId: { type: 'string', format: 'uuid' },
+                          current: { nullable: true, allOf: [{ $ref: '#/components/schemas/PublicCampsite' }] },
+                          conditionChecks: {
+                            type: 'array',
+                            items: { type: 'object', properties: { field: { type: 'string' }, op: { type: 'string' }, passed: { type: 'boolean' }, actual: {} } },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '400': errorResponse,
+          '401': errorResponse,
+        },
+      },
+    },
     '/internal/tools/campsites/{id}': {
       get: {
         tags: ['AI Tools'],
@@ -260,6 +429,311 @@ export const openApiDocument = {
           '400': errorResponse,
           '401': errorResponse,
           '404': errorResponse,
+        },
+      },
+    },
+    '/api/v1/owner/campsites': {
+      get: {
+        tags: ['Owner Campsites'],
+        summary: "List the owner's campsites",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': {
+            description: 'The owner campsite list',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    sites: { type: 'array', items: { $ref: '#/components/schemas/Campsite' } },
+                    confirmedCount: { type: 'integer' },
+                    lastConfirmed: { type: 'string', format: 'date-time', nullable: true },
+                  },
+                },
+              },
+            },
+          },
+          '401': errorResponse,
+          '403': errorResponse,
+        },
+      },
+      post: {
+        tags: ['Owner Campsites'],
+        summary: 'Create a campsite',
+        description: 'Each owner account can only have one campsite — a second POST returns 409 campsite_limit_reached.',
+        security: [{ bearerAuth: [] }],
+        requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/CampsiteBody' } } } },
+        responses: {
+          '201': {
+            description: 'Campsite created',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    skippedPhotos: { type: 'array', items: { type: 'object', properties: { index: { type: 'integer' }, reason: { type: 'string' } } } },
+                  },
+                },
+              },
+            },
+          },
+          '400': errorResponse,
+          '401': errorResponse,
+          '403': { description: 'listingStatus was "hidden" — only an admin can hide a campsite', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+          '409': { description: 'campsite_limit_reached — the owner already has a campsite', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+        },
+      },
+    },
+    '/api/v1/owner/campsites/options': {
+      get: {
+        tags: ['Owner Campsites'],
+        summary: 'Form options for creating/editing a campsite (provinces, categories, amenities)',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': { description: 'Form options', content: { 'application/json': { schema: { $ref: '#/components/schemas/CampsiteOptions' } } } },
+          '401': errorResponse,
+          '403': errorResponse,
+        },
+      },
+    },
+    '/api/v1/owner/campsites/confirm-active': {
+      post: {
+        tags: ['Owner Campsites'],
+        summary: 'Confirm all of the owner\'s listed campsites are still active',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': { description: 'Number of campsites confirmed', content: { 'application/json': { schema: { type: 'object', properties: { confirmed: { type: 'integer' } } } } } },
+          '401': errorResponse,
+          '403': errorResponse,
+        },
+      },
+    },
+    '/api/v1/owner/campsites/{id}/active': {
+      patch: {
+        tags: ['Owner Campsites'],
+        summary: 'Set whether a campsite is actively taking bookings',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { isActive: { type: 'boolean' } }, required: ['isActive'] } } } },
+        responses: {
+          '200': { description: 'Updated', content: { 'application/json': { schema: { type: 'object', properties: { ok: { type: 'boolean' } } } } } },
+          '400': errorResponse,
+          '401': errorResponse,
+          '403': errorResponse,
+          '404': errorResponse,
+        },
+      },
+    },
+    '/api/v1/owner/campsites/{id}': {
+      get: {
+        tags: ['Owner Campsites'],
+        summary: 'Get one of the owner\'s campsites',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        responses: {
+          '200': { description: 'The campsite', content: { 'application/json': { schema: { $ref: '#/components/schemas/Campsite' } } } },
+          '401': errorResponse,
+          '403': errorResponse,
+          '404': errorResponse,
+        },
+      },
+      put: {
+        tags: ['Owner Campsites'],
+        summary: 'Update a campsite',
+        description: 'Child rows (photos, stay options, nearby places, amenities) are replaced wholesale with the submitted set.',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/CampsiteBody' } } } },
+        responses: {
+          '200': {
+            description: 'Updated',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    ok: { type: 'boolean' },
+                    skippedPhotos: { type: 'array', items: { type: 'object', properties: { index: { type: 'integer' }, reason: { type: 'string' } } } },
+                  },
+                },
+              },
+            },
+          },
+          '400': errorResponse,
+          '401': errorResponse,
+          '403': { description: 'listingStatus was "hidden" — only an admin can hide a campsite', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+          '404': errorResponse,
+        },
+      },
+      delete: {
+        tags: ['Owner Campsites'],
+        summary: 'Take a campsite off the listing',
+        description: "Soft-delete only — sets listingStatus back to draft. Fails if the campsite has active bookings. Owners can't hard-delete (admin-only, separate work).",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        responses: {
+          '200': { description: 'Removed from the listing', content: { 'application/json': { schema: { type: 'object', properties: { ok: { type: 'boolean' } } } } } },
+          '401': errorResponse,
+          '403': errorResponse,
+          '404': errorResponse,
+          '409': { description: 'has_active_bookings — cancel or complete them first', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+        },
+      },
+    },
+    '/api/v1/owner/campsites/{id}/view': {
+      get: {
+        tags: ['Owner Campsites'],
+        summary: "Owner-only self-preview of a campsite (never the public detail page)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          { name: 'month', in: 'query', required: true, description: 'YYYY-MM', schema: { type: 'string' } },
+        ],
+        responses: {
+          '200': { description: 'Site detail, owner info, reviews and a month calendar — see campsites.service.ts#getCampsiteView for the exact shape', content: { 'application/json': { schema: { type: 'object' } } } },
+          '400': errorResponse,
+          '401': errorResponse,
+          '403': errorResponse,
+          '404': errorResponse,
+        },
+      },
+    },
+    '/api/v1/owner/campsites/{id}/calendar': {
+      get: {
+        tags: ['Owner Campsites'],
+        summary: "A campsite's booking calendar for one month",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          { name: 'month', in: 'query', required: true, description: 'YYYY-MM', schema: { type: 'string' } },
+        ],
+        responses: {
+          '200': { description: 'Days with capacity/bookings and the bookings overlapping the month — see campsites.service.ts#getCalendar for the exact shape', content: { 'application/json': { schema: { type: 'object' } } } },
+          '400': errorResponse,
+          '401': errorResponse,
+          '403': errorResponse,
+          '404': errorResponse,
+        },
+      },
+    },
+    '/api/v1/owner/campsites/{id}/days/{date}': {
+      put: {
+        tags: ['Owner Campsites'],
+        summary: 'Close a day or override its capacity',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          { name: 'date', in: 'path', required: true, schema: { type: 'string', format: 'date' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: { capacityOverride: { type: 'integer', nullable: true }, isClosed: { type: 'boolean' } },
+                required: ['capacityOverride', 'isClosed'],
+              },
+            },
+          },
+        },
+        responses: {
+          '200': { description: 'Updated', content: { 'application/json': { schema: { type: 'object', properties: { ok: { type: 'boolean' } } } } } },
+          '400': errorResponse,
+          '401': errorResponse,
+          '403': errorResponse,
+          '404': errorResponse,
+          '409': { description: 'The change would violate a DB capacity/inventory constraint', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+        },
+      },
+    },
+    '/api/v1/bookings': {
+      post: {
+        tags: ['Bookings (test utility)'],
+        summary: 'Create a booking by camper email and campsite name',
+        description: 'TEMPORARY test/seed utility to help test owner-side features — not the real camper booking flow, not gated by auth, will be removed once the real camper booking feature ships.',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/CreateBookingBody' },
+              example: { camperEmail: 'camper@example.com', campsiteName: 'Mua Cave', checkIn: '2026-12-10', checkOut: '2026-12-12', guests: 2 },
+            },
+          },
+        },
+        responses: {
+          '201': {
+            description: 'Booking created',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    ref: { type: 'string' },
+                    status: { type: 'string' },
+                    campsiteId: { type: 'string', format: 'uuid' },
+                    camperId: { type: 'string', format: 'uuid' },
+                  },
+                },
+              },
+            },
+          },
+          '400': errorResponse,
+          '404': errorResponse,
+          '409': { description: 'not_enough_places — no capacity left for those dates', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+        },
+      },
+    },
+    '/api/v1/chat': {
+      post: {
+        tags: ['Chat (test utility, live GCP cost)'],
+        summary: 'Send one message to the WP23 ADK campsite agent',
+        description: 'TEMPORARY test utility to manually try the real pipeline end to end: this ' +
+          'backend forwards the message to the AI service, whose agent may call back into this ' +
+          "backend's /internal/tools/* routes (search-candidates, campsite-chunks/resolve, " +
+          'campsites/hydrate) before answering. Not gated by auth, not the real camper chat ' +
+          'feature. Each call makes real Gemini/embedding/Vector Search/Ranking API requests on ' +
+          'GCP and incurs real (small) cost.',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['message'],
+                properties: {
+                  message: { type: 'string', example: 'Find a campsite near a waterfall, 400,000 to 600,000 VND, for 4 guests, with toilets' },
+                  history: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: { role: { type: 'string', enum: ['user', 'assistant'] }, content: { type: 'string' } },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': {
+            description: 'The agent reply',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    reply: { type: 'string' },
+                    filters: { type: 'object' },
+                    campsite_ids: { type: 'array', items: { type: 'string' } },
+                  },
+                },
+              },
+            },
+          },
+          '503': { description: 'AI_SERVICE_URL/AI_SERVICE_TOKEN not configured, or the AI service is unavailable', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
         },
       },
     },

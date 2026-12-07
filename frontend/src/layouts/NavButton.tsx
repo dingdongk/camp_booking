@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { useMatch, useNavigate } from 'react-router-dom'
 
-/** Prototype nav items are <button>s styled with `.on` when active; keep that markup. */
 export function NavButton({ to, children, end = true }: { to: string; children: ReactNode; end?: boolean }) {
   const navigate = useNavigate()
   const active = useMatch({ path: to, end })

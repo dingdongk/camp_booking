@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express'
 import { HttpError } from '../utils/errors.js'
 import { log, stackLocations } from '../utils/logger.js'
 
-// Database constraints that mean "business rule broken" rather than "bad input".
+
 const constraintMessages: Record<string, string> = {
   inventory_within_capacity: 'Not enough places left for the dates you picked.',
   inventory_closed_day_empty: 'This day already has bookings, so it cannot be closed.',

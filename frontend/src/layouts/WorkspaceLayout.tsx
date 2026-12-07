@@ -24,7 +24,6 @@ const MENUS = {
   },
 } as const
 
-/** Owner and admin areas: dark sidebar instead of the top header. */
 export default function WorkspaceLayout({ role }: { role: keyof typeof MENUS }) {
   const m = MENUS[role]
   const user = useSession()

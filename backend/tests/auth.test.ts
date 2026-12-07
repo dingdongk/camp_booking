@@ -5,8 +5,6 @@ import { app } from '../src/app.js'
 import { env } from '../src/config/env.js'
 import { pool } from '../src/db/pool.js'
 
-// The whole team shares this database and it has no seed data (see database/README.md), so this
-// file creates its own throwaway accounts below and deletes them again in afterAll.
 const dbUp = env.DATABASE_URL ? await pool.query('select 1').then(() => true, () => false) : false
 const authUp = Boolean(env.SUPABASE_URL && env.SUPABASE_SECRET_KEY)
 
@@ -45,7 +43,6 @@ describe.skipIf(!dbUp || !authUp)('POST /api/v1/auth/login', () => {
     expect(cookie).toContain('SameSite=Strict')
     expect(cookie).toContain('Path=/api/v1/auth')
 
-    // the access token this just issued works against the rest of the API
     const me = await request(app).get('/api/v1/me').set('Authorization', `Bearer ${res.body.accessToken}`)
     expect(me.status).toBe(200)
     expect(me.body.role).toBe('owner')
@@ -88,7 +85,6 @@ describe.skipIf(!dbUp || !authUp)('POST /api/v1/auth/register', () => {
       .send({ email, password: 'Abcdefgh1!', fullName: 'Test Camper', role: 'camper' })
     expect(res.status).toBe(201)
 
-    // clean up the account this test created
     const admin = createClient(env.SUPABASE_URL!, env.SUPABASE_SECRET_KEY!)
     const { data } = await admin.auth.admin.listUsers()
     const created = data.users.find((u) => u.email === email)

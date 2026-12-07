@@ -19,7 +19,6 @@ export function reportRuntimeError(event: string, error: unknown) {
     if (reported.has(error)) return
     reported.add(error)
   }
-  // Error messages and rejection values can contain user input, tokens or chat text.
   const stack = error instanceof Error ? error.stack?.split('\n').slice(1, 9).flatMap((line) => {
     const location = line.match(/([\w.-]+\.[cm]?[jt]sx?)(?:\?[^\s:)]*)?:(\d+):(\d+)/)
     return location ? [`${location[1]}:${location[2]}:${location[3]}`] : []

@@ -53,55 +53,54 @@ def run_with_backend(monkeypatch, handler, call):
     return asyncio.run(run())
 
 
-def test_search_all_filters(monkeypatch):
-    def handler(request):
-        assert str(request.url.copy_with(query=None)) == (
-            "https://backend.example/internal/tools/search-campsites"
-        )
-        assert request.method == "GET"
-        assert request.headers["Authorization"] == f"Bearer {TOKEN}"
-        assert dict(request.url.params) == {
-            "province": "Lam Dong",
-            "category": "lakeside",
-            "guests": "4",
-            "maxPriceVnd": "200000",
-            "services": "campfire,parking",
-            "verifiedOnly": "true",
-        }
-        assert request.extensions["timeout"] == dict.fromkeys(
-            ("connect", "read", "write", "pool"), 10.0
-        )
-        return httpx.Response(200, json=[CAMPSITE])
+def test_search_campsites_validates_then_delegates_to_hybrid_search(monkeypatch):
+    from app import search as search_module
+    from app.search_schemas import SearchCampsitesOutput
 
-    result = run_with_backend(
-        monkeypatch,
-        handler,
-        lambda: tools.search_campsites(
-            province="Lam Dong", category="lakeside", guests=4,
-            max_price_vnd=200000, services=["campfire", "parking"],
-            verified_only=True,
-        ),
-    )
-    assert result == [CAMPSITE]
+    captured = {}
+
+    async def fake_hybrid_search(search_input, vertex):
+        captured["q"] = search_input.q
+        captured["conditions"] = search_input.conditions
+        return SearchCampsitesOutput(status="ok", request_id="req-1")
+
+    async def fake_get_vertex_search():
+        return object()
+
+    monkeypatch.setattr(search_module, "hybrid_search", fake_hybrid_search)
+    monkeypatch.setattr("app.vertex_search.get_vertex_search", fake_get_vertex_search)
+
+    result = asyncio.run(tools.search_campsites(
+        q="camping near a waterfall",
+        conditions=[{"field": "base_price_vnd", "op": "between", "min": 400000, "max": 600000}],
+    ))
+    assert result["status"] == "ok"
+    assert result["request_id"] == "req-1"
+    assert captured["q"] == "camping near a waterfall"
+    assert captured["conditions"][0].field == "base_price_vnd"
 
 
-def test_search_omits_empty_filters_and_preserves_false_and_zero(monkeypatch):
-    queries = []
+def test_search_campsites_rejects_invalid_conditions_without_calling_hybrid_search(monkeypatch):
+    called = False
 
-    def handler(request):
-        queries.append(dict(request.url.params))
-        return httpx.Response(200, json=[])
+    async def fake_hybrid_search(search_input, vertex):
+        nonlocal called
+        called = True
 
-    async def call():
-        assert await tools.search_campsites() == []
-        client = tools._client
-        assert await tools.search_campsites(
-            province="", services=[], max_price_vnd=0, verified_only=False,
-        ) == []
-        assert tools._client is client
+    monkeypatch.setattr("app.search.hybrid_search", fake_hybrid_search)
+    result = asyncio.run(tools.search_campsites(q="x", conditions=[{"field": "owner_id", "op": "eq", "value": "1"}]))
+    assert result["status"] == "unavailable"
+    assert called is False
 
-    run_with_backend(monkeypatch, handler, call)
-    assert queries == [{}, {"maxPriceVnd": "0", "verifiedOnly": "false"}]
+
+def test_search_campsites_dependency_failure_is_a_safe_unavailable_result(monkeypatch):
+    async def failing_get_vertex_search():
+        raise RuntimeError("Vertex is down")
+
+    monkeypatch.setattr("app.vertex_search.get_vertex_search", failing_get_vertex_search)
+    result = asyncio.run(tools.search_campsites(q="camping"))
+    assert result["status"] == "unavailable"
+    assert result["results"] == []
 
 
 def test_detail_and_availability(monkeypatch):
@@ -129,7 +128,6 @@ def test_detail_and_availability(monkeypatch):
 
 
 CALLS = [
-    lambda: tools.search_campsites(),
     lambda: tools.get_campsite(CAMPSITE_ID),
     lambda: tools.get_availability(CAMPSITE_ID, "2026-12-01", "2026-12-02"),
 ]
@@ -226,10 +224,6 @@ def test_adk_can_build_tool_declarations(tool_name):
 
 @pytest.mark.parametrize("tool_name,args,path,payload", [
     (
-        "search_campsites", {"province": "Lam Dong", "verified_only": False},
-        "/internal/tools/search-campsites", [CAMPSITE],
-    ),
-    (
         "get_campsite", {"campsite_id": CAMPSITE_ID},
         f"/internal/tools/campsites/{CAMPSITE_ID}", CAMPSITE,
     ),
@@ -245,9 +239,7 @@ def test_registered_tools_execute_through_adk(monkeypatch, tool_name, args, path
     def handler(request):
         assert request.url.path == path
         assert request.headers["Authorization"] == f"Bearer {TOKEN}"
-        if tool_name == "search_campsites":
-            assert dict(request.url.params) == {"province": "Lam Dong", "verifiedOnly": "false"}
-        elif tool_name == "get_availability":
+        if tool_name == "get_availability":
             assert dict(request.url.params) == {"from": "2026-12-01", "to": "2026-12-02"}
         if outcome == "timeout":
             raise httpx.ReadTimeout(TOKEN, request=request)
@@ -272,3 +264,29 @@ def test_registered_tools_execute_through_adk(monkeypatch, tool_name, args, path
         assert TOKEN not in str(result)
         if outcome == "unauthorized":
             assert result["status_code"] == 401
+
+
+def test_search_campsites_tool_executes_through_adk(monkeypatch):
+    from app.search_schemas import SearchCampsitesOutput
+
+    async def fake_hybrid_search(search_input, vertex):
+        return SearchCampsitesOutput(status="ok", request_id="req-adk")
+
+    async def fake_get_vertex_search():
+        return object()
+
+    monkeypatch.setattr("app.search.hybrid_search", fake_hybrid_search)
+    monkeypatch.setattr("app.vertex_search.get_vertex_search", fake_get_vertex_search)
+
+    async def call():
+        session_service = InMemorySessionService()
+        session = await session_service.create_session(app_name="tool-tests", user_id="test-user")
+        context = ToolContext(InvocationContext(
+            session_service=session_service, session=session, invocation_id="tool-test",
+        ))
+        registered_tool = next(tool for tool in tools.BACKEND_TOOLS if tool.name == "search_campsites")
+        return await registered_tool.run_async(args={"q": "camping near a waterfall"}, tool_context=context)
+
+    result = asyncio.run(call())
+    assert result["status"] == "ok"
+    assert result["request_id"] == "req-adk"

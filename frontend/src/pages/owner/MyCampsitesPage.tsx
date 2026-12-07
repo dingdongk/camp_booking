@@ -18,7 +18,6 @@ export default function MyCampsitesPage() {
   const { confirm, toast } = useFeedback()
   const [q, setQ] = useState('')
   const approved = sites.filter((s) => s.isVerified).length
-  // Text match on already-loaded rows is display-only; the backend will own real search.
   const list = sites.filter((s) => !q || `${s.name} ${s.province} ${s.address}`.toLowerCase().includes(q.toLowerCase()))
 
   async function toggleActive(id: string, isActive: boolean) {

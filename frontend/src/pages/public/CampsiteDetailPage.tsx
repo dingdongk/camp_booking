@@ -74,7 +74,7 @@ export default function CampsiteDetailPage() {
           <button className="btn p s" onClick={book} disabled={isOwnerView}>Request to book</button>
         </div>
       </div>
-      <div className="ph" style={{ height: 288, borderRadius: 12, margin: '10px 0 22px', ...(gallery[slide] ? photoStyle(gallery[slide].url) : { background: s.hue }) }}>
+      <div className={gallery[slide] ? 'ph photo' : 'ph'} style={{ height: 288, borderRadius: 12, margin: '10px 0 22px', ...(gallery[slide] ? photoStyle(gallery[slide].url) : { background: s.hue }) }}>
         <span className="pl">{s.name}{gallery.length > 1 ? ` — ${slide + 1}/${gallery.length}` : ' — main view'}</span>
         {gallery.length > 1 && (
           <>

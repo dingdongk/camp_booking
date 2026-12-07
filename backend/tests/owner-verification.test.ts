@@ -6,8 +6,6 @@ import { env } from '../src/config/env.js'
 import { pool } from '../src/db/pool.js'
 import { removeFile } from '../src/db/storage.js'
 
-// The whole team shares this database and it has no seed data (see database/README.md), so this
-// file creates its own throwaway accounts/campsite below and deletes them again in afterAll.
 const dbUp = env.DATABASE_URL ? await pool.query('select 1').then(() => true, () => false) : false
 const authUp = Boolean(env.SUPABASE_URL && env.SUPABASE_SECRET_KEY)
 const ready = dbUp && authUp
@@ -62,7 +60,7 @@ afterAll(async () => {
       [campsiteId],
     )
     for (const d of docs) await removeFile('verification-docs', d.storage_path).catch(() => {})
-    await pool.query('delete from campsites where id = $1', [campsiteId]) // cascades requests + documents
+    await pool.query('delete from campsites where id = $1', [campsiteId])
   }
   if (ready) {
     const admin = createClient(env.SUPABASE_URL!, env.SUPABASE_SECRET_KEY!)

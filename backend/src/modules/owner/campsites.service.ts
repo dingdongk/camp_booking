@@ -5,6 +5,7 @@ import { pool, type Queryable } from '../../db/pool.js'
 import { asUser } from '../../db/tx.js'
 import { httpError } from '../../utils/errors.js'
 import { HOLDS_CAPACITY } from '../bookings/rules.js'
+import { syncCampsiteChunks } from '../search-index/service.js'
 import { sniffMime } from '../uploads/sniff.js'
 import { CATEGORIES, type campsiteBody } from './campsites.schemas.js'
 
@@ -18,10 +19,6 @@ const CAMPSITE_PHOTO_EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image
 type ResolvedPhoto = { path: string; isCover: boolean; sortOrder: number }
 type SkippedPhoto = { index: number; reason: string }
 
-// Uploads happen here, not over HTTP: by the time this runs, the campsite's other fields have
-// already passed assertCreatable()/the caller's own checks, so nothing is uploaded for a request
-// that was going to be rejected anyway. A draft never uploads at all, regardless of what the
-// client sent — the backend decides this from `listingStatus`, not from trusting an empty list.
 async function processPhotos(
   ownerId: string,
   listingStatus: CampsiteBody['listingStatus'],
@@ -36,7 +33,7 @@ async function processPhotos(
       resolved.push({ path: photo.path, isCover: photo.isCover, sortOrder: photo.sortOrder })
       continue
     }
-    if (listingStatus === 'draft') continue // drafts never touch Storage, no matter what the client sent
+    if (listingStatus === 'draft') continue
 
     const bytes = Buffer.from(photo.data, 'base64')
     if (bytes.length > CAMPSITE_PHOTO_MAX_BYTES) {
@@ -61,8 +58,6 @@ async function cleanupUploaded(paths: string[]): Promise<void> {
   await Promise.all(paths.map((p) => storage.removeFile(CAMPSITE_PHOTO_BUCKET, p).catch(() => {})))
 }
 
-// The `province` column is free text (see migration comment); there is no provinces table yet,
-// so the options the owner form offers are hardcoded here, matching the project's reference list.
 const PROVINCES = ['Lam Dong (Da Lat)', 'Ba Vi (Ha Noi)', 'Ninh Binh', 'Ha Giang', 'Quang Ninh', 'Da Nang', 'Vung Tau', 'Binh Thuan']
 
 const CATEGORY_LABELS: Record<(typeof CATEGORIES)[number], string> = {
@@ -184,8 +179,6 @@ type CampsiteViewRow = {
   owner_site_count: number
 }
 
-// Shared by getCampsiteView() and getCalendar(): a month of CalendarDay rows for one campsite.
-// A day with no campsite_day_inventory row yet just follows the campsite's default max_capacity.
 async function buildMonthCalendar(campsiteId: string, maxCapacity: number, month: string) {
   const [y, m] = month.split('-').map(Number)
   const monthStart = `${month}-01`
@@ -208,7 +201,6 @@ async function buildMonthCalendar(campsiteId: string, maxCapacity: number, month
   })
 }
 
-// Owner's calendar page (WP08): per-day capacity/bookings for one of their own campsites.
 export async function getCalendar(ownerId: string, id: string, month: string) {
   const { rows } = await pool.query<{ name: string; max_capacity: number }>(
     'select name, max_capacity from campsites where id = $1 and owner_id = $2',
@@ -248,10 +240,6 @@ export async function getCalendar(ownerId: string, id: string, month: string) {
   }
 }
 
-// Owner closes a day or overrides its capacity. capacityOverride = null restores the campsite's
-// default max_capacity for that day. `booked` is never touched here, so existing bookings are
-// unaffected; the DB's inventory_within_capacity/inventory_closed_day_empty constraints reject an
-// unsafe change (caught by the global errorHandler and turned into a 409).
 export async function setDaySettings(ownerId: string, id: string, date: string, capacityOverride: number | null, isClosed: boolean) {
   const { rows } = await pool.query<{ max_capacity: number }>(
     'select max_capacity from campsites where id = $1 and owner_id = $2',
@@ -270,10 +258,6 @@ export async function setDaySettings(ownerId: string, id: string, date: string, 
   )
 }
 
-// The owner's own "View" page (strictly owner-only - see campsite-owner-view.md). Mirrors the
-// public_campsites view's column expressions (facilities/accessibility arrays, verification,
-// rating stats) but is filtered by owner_id instead of listing_status = 'listed', so a draft or
-// hidden campsite is still visible to the owner who made it.
 export async function getCampsiteView(ownerId: string, id: string, month: string) {
   const { rows } = await pool.query<CampsiteViewRow>(
     `select c.id, c.name, c.province, c.district, c.address, c.latitude, c.longitude,
@@ -359,7 +343,7 @@ export async function getCampsiteView(ownerId: string, id: string, month: string
     active: c.is_active,
     cat: c.category,
     area: c.area_ha === null ? 'Not specified' : `${Number(c.area_ha)} ha`,
-    hue: '#2F5D3A', // fallback color when the campsite has no photos
+    hue: '#2F5D3A',
     photos: photoRows.rows.map((p) => ({ url: storage.publicUrl(CAMPSITE_PHOTO_BUCKET, p.storage_path), isCover: p.is_cover })),
     since: monthYear(c.created_at),
     desc: c.description,
@@ -397,8 +381,6 @@ export async function getCampsiteView(ownerId: string, id: string, month: string
   }
 }
 
-// Only an admin can put a campsite in 'hidden' (BR-CS-04); an owner sending it gets a 403, not a
-// generic 400, so the form can tell the two failure modes apart.
 function assertCreatable(body: CampsiteBody) {
   if (body.listingStatus === 'hidden') {
     throw httpError(403, 'forbidden', 'Only an admin can hide a campsite.')
@@ -475,6 +457,7 @@ export async function createCampsite(
       await writeChildren(client, newId, body, photos)
       return newId
     })
+    syncCampsiteChunks(id)
     return { id, skippedPhotos: skipped }
   } catch (err) {
     await cleanupUploaded(uploadedPaths)
@@ -482,8 +465,6 @@ export async function createCampsite(
   }
 }
 
-// Child rows are replaced wholesale (delete then re-insert) rather than diffed, since the form
-// always submits the full set — simpler than reconciling individual row changes.
 export async function updateCampsite(ownerId: string, id: string, body: CampsiteBody): Promise<{ skippedPhotos: SkippedPhoto[] }> {
   assertCreatable(body)
   const { photos, skipped, uploadedPaths } = await processPhotos(ownerId, body.listingStatus, body.photos)
@@ -528,9 +509,8 @@ export async function updateCampsite(ownerId: string, id: string, body: Campsite
       await writeChildren(client, id, body, photos)
       return dropped
     })
-    // Storage isn't transactional with Postgres; only remove dropped photos once the DB commit
-    // that stopped referencing them has actually succeeded.
     await cleanupUploaded(droppedPaths)
+    syncCampsiteChunks(id)
     return { skippedPhotos: skipped }
   } catch (err) {
     await cleanupUploaded(uploadedPaths)
@@ -556,8 +536,6 @@ type OwnerCampsiteRow = {
   booked_tonight: number
 }
 
-// public_campsites only lists 'listed' rows; the owner needs drafts/hidden too, so this mirrors
-// that view's is_verified/verification_status formulas instead of reusing it (migration L480-508).
 export async function listCampsites(ownerId: string) {
   const { rows } = await pool.query<OwnerCampsiteRow>(
     `select c.id, c.name, c.province, c.address, c.category, c.base_price_vnd, c.max_capacity,
@@ -630,8 +608,6 @@ export async function confirmAllActive(ownerId: string): Promise<{ confirmed: nu
   return { confirmed: rowCount ?? 0 }
 }
 
-// Owners never hard-delete a campsite (decision C1): "Delete" just takes it off the listing. A
-// real delete is an admin-only action for another work package.
 export async function deleteCampsite(ownerId: string, id: string): Promise<void> {
   const { rows } = await pool.query<{ id: string }>('select id from campsites where id = $1 and owner_id = $2', [id, ownerId])
   if (!rows[0]) throw httpError(404, 'not_found', 'Campsite not found.')
@@ -645,4 +621,5 @@ export async function deleteCampsite(ownerId: string, id: string): Promise<void>
   }
 
   await asUser(ownerId, (client) => client.query("update campsites set listing_status = 'draft' where id = $1 and owner_id = $2", [id, ownerId]))
+  syncCampsiteChunks(id)
 }

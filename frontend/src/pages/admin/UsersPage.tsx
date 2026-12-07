@@ -20,7 +20,6 @@ export default function UsersPage() {
   const [f, setF] = useState({ q: '', role: 'all', st: 'all' })
   const [form, setForm] = useState<{ mode: 'new' | 'edit'; data: typeof EMPTY_FORM } | null>(null)
   const [viewing, setViewing] = useState<UserRow | null>(null)
-  // Filtering already-loaded rows is display-only; the backend will paginate and filter.
   const list = users.filter((u) => (!f.q || `${u.name} ${u.email}`.toLowerCase().includes(f.q.toLowerCase()))
     && (f.role === 'all' || u.role === f.role) && (f.st === 'all' || u.st === f.st))
   const edit = (u: UserRow) => { setViewing(null); setForm({ mode: 'edit', data: { name: u.name, email: u.email, role: u.role, st: u.st, phone: u.phone } }) }

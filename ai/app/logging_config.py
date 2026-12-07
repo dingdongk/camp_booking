@@ -36,9 +36,7 @@ if not logger.handlers:
     handler.setFormatter(JsonFormatter())
     logger.addHandler(handler)
 logger.setLevel(logging.INFO)
-# Keep application records separate from Uvicorn/HTTPX's logging configuration.
 logger.propagate = False
-# Structured lifecycle records replace raw access lines, which include query values.
 logging.getLogger("uvicorn.access").disabled = True
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
@@ -102,7 +100,6 @@ class RequestLoggingMiddleware:
                 errorCode="internal_error", stack=stack_locations(error))
             if response_started:
                 raise
-            # Match Starlette's default 500 body, adding the correlation header.
             await PlainTextResponse("Internal Server Error", status_code=500)(scope, receive, traced_send)
         finally:
             try:

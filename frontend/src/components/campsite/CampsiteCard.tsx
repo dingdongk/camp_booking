@@ -25,7 +25,6 @@ export function FavButton({ initial = false }: { initial?: boolean }) {
 interface Props {
   site: CampsiteSummary
   fav?: boolean
-  /** full: facilities + capacity (featured); search: full + availability + booking button; compact: name, rating, price */
   variant?: 'full' | 'search' | 'compact'
   photoHeight?: number
 }

@@ -1,6 +1,5 @@
 import type { BookingStatus, ListingStatus, UserRole, VerificationStatus } from '../types/models'
 
-/** [badge class, label] per status, as in the prototype */
 export const ST: Record<BookingStatus, [string, string]> = {
   pending: ['bg wa', 'Pending'], confirmed: ['bg in', 'Confirmed'], arrived: ['bg in', 'Arrival confirmed'],
   checked_in: ['bg ok', 'Checked in'], completed: ['bg ok', 'Completed'], rejected: ['bg er', 'Rejected'],

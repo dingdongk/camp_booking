@@ -1,7 +1,3 @@
-// Mock implementation. Backend team: replace with api<T>('/admin/...') from ./client.
-// No backend yet (see remove-all-mocks-master-plan.md): name, parameters and return type are the
-// contract the real admin API must match - only the body changed, from fake records to an
-// empty/zero result, so the frontend never shows fabricated data meanwhile.
 import type { Announcement, Campsite, Report, Review, User, VerificationRequest } from '../types/models'
 
 export async function getAdminDashboard() {

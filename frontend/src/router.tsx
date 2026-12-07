@@ -40,7 +40,6 @@ import * as Reports from './pages/admin/ReportsPage'
 import * as ReviewModeration from './pages/admin/ReviewModerationPage'
 import * as Announcements from './pages/admin/AnnouncementsPage'
 
-/** Each page module exports its component as default and, when it needs data, a `loader` that calls src/api. */
 type PageModule = { default: ComponentType; loader?: LoaderFunction }
 
 const page = (path: string | undefined, mod: PageModule): RouteObject =>

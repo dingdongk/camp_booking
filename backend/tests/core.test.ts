@@ -5,8 +5,6 @@ import request from 'supertest'
 import { afterAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { z } from 'zod'
 
-// The real middleware only verifies via JWKS now, so tests need one: a tiny local HTTP server
-// publishing a key this file controls, instead of the project's real one in backend/.env.
 const { publicKey, privateKey } = await generateKeyPair('ES256')
 const jwk = { ...(await exportJWK(publicKey)), kid: 'test-key', alg: 'ES256' }
 const jwksServer: Server = createServer((_req, res) => {

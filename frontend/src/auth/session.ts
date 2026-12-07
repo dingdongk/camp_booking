@@ -29,7 +29,6 @@ function getSnapshot(): State {
   return state
 }
 
-/** The signed-in user, or null — re-renders the component whenever the session changes. */
 export function useSession(): SessionUser | null {
   return useSyncExternalStore(subscribe, getSnapshot)?.user ?? null
 }
@@ -41,7 +40,7 @@ export function getAccessToken(): string | null {
 async function authFetch(path: string, init: RequestInit = {}) {
   const res = await tracedFetch(`${BASE_URL}/auth${path}`, {
     ...init,
-    credentials: 'include', // send/receive the refresh-token cookie
+    credentials: 'include',
     headers: { 'Content-Type': 'application/json', ...init.headers },
   })
   const body = await res.json().catch(() => null)
@@ -85,7 +84,6 @@ export async function resetPassword(recoveryToken: string, newPassword: string) 
 
 let refreshing: Promise<SessionUser | null> | null = null
 
-/** Tries the refresh-token cookie to start (or renew) a session. Several callers in flight share one request. */
 export async function refresh(): Promise<SessionUser | null> {
   refreshing ??= authFetch('/refresh', { method: 'POST' })
     .then((body) => {
@@ -102,7 +100,6 @@ export async function refresh(): Promise<SessionUser | null> {
   return refreshing
 }
 
-/** The current user, refreshing the session first if the page was just loaded / reloaded. */
 export async function getCurrentUser(): Promise<SessionUser | null> {
   return state?.user ?? refresh()
 }

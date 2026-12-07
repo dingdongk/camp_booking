@@ -69,9 +69,6 @@ async function createBooking(
   }
 }
 
-// A 'completed' booking no longer holds capacity in real code (closeFinishedBookings/changeStatus
-// always release() when leaving a capacity-holding status) — do the same here so this fixture
-// doesn't leave campsite_day_inventory.booked out of sync with any other test's global checks.
 async function releaseCompleted(checkInOffset: number, checkOutOffset: number, guests: number) {
   const checkIn = await vnDay(checkInOffset)
   const checkOut = await vnDay(checkOutOffset)
@@ -155,22 +152,20 @@ describe.skipIf(!ready)('GET /api/v1/owner/dashboard', () => {
     const d = res.body
 
     expect(d.businessName).toBe('Pine Hill Test Camping')
-    expect(d.confirmationDue).toBe(true) // active_confirmed_at is null right after creation
+    expect(d.confirmationDue).toBe(true)
 
     expect(d.sites).toHaveLength(1)
     expect(d.sites[0]).toMatchObject({ id: campsiteId, name: 'Dashboard Test Campsite', cap: 4, bookedWeek: 8, closedDates: 0 })
 
-    // 7-day window (today..+6), cap 4/night = 28 total; booked guest-nights: day0=1 (checked_in) +
-    // day2=3 (confirmed) + day5=2 + day6=2 (pending) = 8 -> 8/28 = 28.57% -> rounds to 29.
     expect(d.occupancyPct).toBe(29)
 
-    expect(d.confirmedCount).toBe(2) // confirmed + checked_in
-    expect(d.guestsExpected).toBe(4) // 3 + 1
+    expect(d.confirmedCount).toBe(2)
+    expect(d.guestsExpected).toBe(4)
 
     expect(d.pending).toHaveLength(1)
     expect(d.pending[0]).toMatchObject({ id: pendingId, guests: 2, placesLeft: 2 })
 
-    expect(d.arrivals).toHaveLength(1) // only the 'confirmed' one is within [today, +14] and not yet checked in
+    expect(d.arrivals).toHaveLength(1)
     expect(d.arrivals[0].id).toBe(confirmedId)
 
     expect(d.activity.length).toBeGreaterThanOrEqual(4)

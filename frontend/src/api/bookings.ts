@@ -1,7 +1,3 @@
-// Mock implementation. Backend team: replace with api<T>('/bookings'), api<T>('/me/bookings') ... from ./client.
-// No backend yet (see remove-all-mocks-master-plan.md): name, parameters and return type are the
-// contract the real CAM-01/WP09 API must match - only the body changed, from fake records to an
-// empty/zero result, so the frontend never shows fabricated data meanwhile.
 import type { BookingView, CampsiteSummary, TimelineStep } from '../types/models'
 import { DEFAULT_SEARCH } from './campsites'
 

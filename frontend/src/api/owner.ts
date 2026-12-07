@@ -1,8 +1,4 @@
-// Mock implementation, except getCampsiteForm/saveCampsite/deleteCampsite (WP06, real API).
-// The functions below have no backend yet (see remove-all-mocks-master-plan.md): their name,
-// parameters and return type are the contract the real WP08/09/10/11/13 API must match - only
-// their body changed, from fake records to an empty/zero result, so the frontend never shows
-// fabricated data while that backend doesn't exist yet.
+
 import { api } from './client'
 import type { BookingStatus, BookingView, CalendarDay, ListingStatus, TimelineStep, VerificationRequest, VerificationStatus } from '../types/models'
 
@@ -65,13 +61,10 @@ export type CampsiteOptions = {
   amenities: { facility: { id: number; name: string }[]; accessibility: { id: number; name: string }[] }
 }
 
-/** Sent to the backend: an unchanged photo referenced by its storage path, or a brand-new one
- * embedded as base64 bytes right in this request (see campsites.schemas.ts on the backend). */
 export type CampsitePhotoInput =
   | { kind: 'existing'; path: string; isCover: boolean; sortOrder: number }
   | { kind: 'new'; data: string; isCover: boolean; sortOrder: number }
 
-/** Returned by the backend: every photo, new or old, is by then a real Storage object with a url. */
 export type CampsitePhoto = { path: string; url: string; isCover: boolean; sortOrder: number }
 
 export type CampsiteStayOption = { name: string; description?: string; priceVnd: number; sortOrder: number }
@@ -105,7 +98,6 @@ export type CampsiteFormData = Omit<CampsiteFull, 'id' | 'listingStatus' | 'phot
 
 export type SkippedPhoto = { index: number; reason: string }
 
-/** `docs` stays empty until verification (WP11) is wired to real data. */
 export async function getCampsiteForm(id?: string) {
   const [options, site] = await Promise.all([
     api<CampsiteOptions>('/owner/campsites/options'),
@@ -127,7 +119,6 @@ export async function deleteCampsite(id: string): Promise<void> {
   await api(`/owner/campsites/${id}`, { method: 'DELETE' })
 }
 
-/** Only the fields AvailabilityPage.tsx reads — a real subset of the eventual BookingView[] (WP09). */
 export type OwnerAvailabilityBooking = {
   id: string
   ref: string

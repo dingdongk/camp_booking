@@ -11,7 +11,6 @@ from app.config import get_tool_config
 from app.logging_config import log, request_id, request_id_context
 
 
-# Created lazily so importing tools does not require environment configuration.
 _client: httpx.AsyncClient | None = None
 
 
@@ -33,7 +32,6 @@ async def _get(
     expected_type: type,
     params: dict[str, str | int] | None = None,
 ) -> Any:
-    # Context is task-local; never mutate the shared client's correlation headers.
     current_id = request_id_context.get() or request_id()
     token = request_id_context.set(current_id)
     tool_name = "search_campsites" if path.endswith("search-campsites") else (
@@ -96,49 +94,72 @@ async def _get_response(path, expected_type, params, outcome):
 
 
 async def search_campsites(
-    province: str | None = None,
-    category: str | None = None,
-    guests: int | None = None,
-    max_price_vnd: int | None = None,
-    services: list[str] | None = None,
-    verified_only: bool | None = None,
-) -> list[dict[str, Any]] | dict[str, Any]:
-    """Find listed campsites matching the traveler's preferences.
+    q: str,
+    semantic_query: str | None = None,
+    conditions: list[dict] | None = None,
+    preferences: list[str] | None = None,
+    sort: dict | None = None,
+    limit: int = 10,
+) -> dict[str, Any]:
+    """Find listed campsites matching the traveler's request: full-text + semantic chunk
+    search, grouped per campsite, filtered against live PostgreSQL facts, then reranked.
 
     Args:
-        province: Province to search in; omit to search all provinces.
-        category: One of forest_mountain, beachfront, lakeside, glamping, or
-            family_friendly; omit to search all categories.
-        guests: Required guest count used to filter by campsite capacity.
-        max_price_vnd: Maximum base price in Vietnamese dong (VND).
-        services: Required backend service identifiers, sent as a comma-separated
-            filter; omit or pass an empty list for no service filter.
-        verified_only: True to require verified campsites, False to include
-            unverified campsites too; omit to use the backend default.
+        q: The traveler's full request, in English, used for reranking and intent
+            checking; never drop or rewrite the user's actual requirements here.
+        semantic_query: Optional short English phrase capturing what to search for
+            semantically (e.g. "camping near a waterfall"); omit to reuse q.
+        conditions: Optional list of hard filters, each a dict with "field", "op",
+            and one of "value" (eq/lt/lte/gt/gte), "min"/"max" (between), or
+            "values" (in/contains_all/contains_any/contains_none). Allowed fields:
+            base_price_vnd, max_capacity, area_ha, province, district, category,
+            facilities, accessibility, is_verified, avg_rating, review_count. Only
+            include a condition when the user stated or clearly implied it; all
+            conditions are combined with AND.
+        preferences: Optional list of soft preferences (not hard requirements) used
+            to help ranking and explanation, e.g. ["near a waterfall"].
+        sort: Optional dict with "field" (relevance, base_price_vnd, max_capacity,
+            avg_rating, or review_count) and "direction" (asc or desc); omit for
+            relevance order.
+        limit: Maximum number of results to return, 1 to 20.
 
     Returns:
-        A list of campsite objects with backend camelCase fields: id, name,
-        province, district, address, latitude, longitude, category, description,
-        areaHa, basePriceVnd, maxCapacity, services, isActive, ownerBusinessName,
-        verificationStatus, isVerified, reviewCount, avgRating, avgCleanliness,
-        avgInfrastructure, facilities, accessibility, and coverPhotoPath. An empty
-        list means no matches. Availability requires get_availability. On failure,
-        returns a dict with error and, for HTTP failures, status_code.
+        A dict with: status ("ok", "no_matches", or "unavailable"),
+        applied_conditions (the conditions actually enforced), results (list of
+        campsite_id, name, current facts, matched_evidence chunks, condition_checks,
+        and rerank_score), unresolved_requirements, and request_id. On dependency
+        failure the dict still has this shape with status "unavailable".
     """
-    params: dict[str, str | int] = {}
-    for key, value in (
-        ("province", province),
-        ("category", category),
-        ("guests", guests),
-        ("maxPriceVnd", max_price_vnd),
-    ):
-        if value is not None and value != "":
-            params[key] = value
-    if services:
-        params["services"] = ",".join(services)
-    if verified_only is not None:
-        params["verifiedOnly"] = "true" if verified_only else "false"
-    return await _get("/internal/tools/search-campsites", list, params)
+    from app.search import hybrid_search
+    from app.search_schemas import SearchCampsitesInput
+    from app.vertex_search import get_vertex_search
+
+    try:
+        search_input = SearchCampsitesInput(
+            q=q, semantic_query=semantic_query, conditions=conditions or [],
+            preferences=preferences or [], sort=sort, limit=limit,
+        )
+    except ValueError as error:
+        return {"status": "unavailable", "error": f"Invalid search arguments: {error}"}
+
+    current_id = request_id_context.get() or request_id()
+    token = request_id_context.set(current_id)
+    started = time.perf_counter()
+    log("info", "tool.started", requestId=current_id, tool="search_campsites", method="HYBRID", path="search_campsites")
+    try:
+        vertex = await get_vertex_search()
+        result = await hybrid_search(search_input, vertex)
+        log("info", "tool.completed", requestId=current_id, tool="search_campsites",
+            durationMs=round((time.perf_counter() - started) * 1000, 2), status=result.status)
+        return result.model_dump(mode="json")
+    except Exception as error:
+        log("error", "tool.failed", requestId=current_id, tool="search_campsites",
+            errorCode="search_unavailable", errorType=type(error).__name__,
+            durationMs=round((time.perf_counter() - started) * 1000, 2))
+        return {"status": "unavailable", "applied_conditions": [], "results": [],
+                "unresolved_requirements": [], "request_id": current_id}
+    finally:
+        request_id_context.reset(token)
 
 
 async def get_campsite(campsite_id: str) -> dict[str, Any]:
@@ -181,8 +202,6 @@ async def get_availability(
     )
 
 
-# Pass this registry to Agent(tools=BACKEND_TOOLS) when agent wiring is added.
-# FunctionTool exposes each function's name, type hints, and docstring to ADK.
 BACKEND_TOOLS: list[FunctionTool] = [
     FunctionTool(func=search_campsites),
     FunctionTool(func=get_campsite),
