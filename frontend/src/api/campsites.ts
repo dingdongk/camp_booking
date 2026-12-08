@@ -1,7 +1,3 @@
-// Mock implementation. Backend team: replace each body with api<T>('/campsites...') from ./client.
-// No backend yet (see remove-all-mocks-master-plan.md): name, parameters and return type are the
-// contract the real public search/detail API must match - only the body changed, from fake
-// records to an empty/zero result, so the frontend never shows fabricated data meanwhile.
 import type { CalendarDay, CampsiteSummary, MapPoint, Review } from '../types/models'
 import { addDays } from '../utils/format'
 import { api } from './client'
@@ -10,9 +6,24 @@ export interface SearchParams {
   from: string
   to: string
   guests: number
+  province?: string
+  keyword?: string
+  minPrice?: number
+  maxPrice?: number
+  minRating?: number
+  minCapacity?: number
+  category?: string
+  verification?: string
+  facilities?: string[]
+  accessibility?: string[]
+  sort?: string
 }
 
-export const DEFAULT_SEARCH: SearchParams = { from: addDays(6), to: addDays(8), guests: 4 }
+export const DEFAULT_SEARCH: SearchParams = {
+  from: addDays(6),
+  to: addDays(8),
+  guests: 4,
+}
 
 export async function getFilterOptions(): Promise<{
   provinces: string[]
@@ -23,8 +34,26 @@ export async function getFilterOptions(): Promise<{
   return api('/campsites/options')
 }
 
-export async function listCampsites(_p: SearchParams = DEFAULT_SEARCH): Promise<CampsiteSummary[]> {
-  return api('/campsites')
+export async function listCampsites(p: SearchParams = DEFAULT_SEARCH): Promise<CampsiteSummary[]> {
+  const params = new URLSearchParams()
+
+  params.set('from', p.from)
+  params.set('to', p.to)
+  params.set('guests', String(p.guests))
+
+  if (p.province) params.set('province', p.province)
+  if (p.keyword) params.set('keyword', p.keyword)
+  if (p.minPrice !== undefined) params.set('minPrice', String(p.minPrice))
+  if (p.maxPrice !== undefined) params.set('maxPrice', String(p.maxPrice))
+  if (p.minRating !== undefined) params.set('minRating', String(p.minRating))
+  if (p.minCapacity !== undefined) params.set('minCapacity', String(p.minCapacity))
+  if (p.category) params.set('category', p.category)
+  if (p.verification) params.set('verification', p.verification)
+  if (p.facilities?.length) params.set('facilities', p.facilities.join(','))
+  if (p.accessibility?.length) params.set('accessibility', p.accessibility.join(','))
+  if (p.sort) params.set('sort', p.sort)
+
+  return api(`/campsites?${params.toString()}`)
 }
 
 export async function getHome(): Promise<{

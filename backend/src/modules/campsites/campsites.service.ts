@@ -127,10 +127,146 @@ export async function getFilterOptions() {
   }
 }
 
-export async function listCampsites() {
+type CampsiteSearchFilters = {
+  from?: string
+  to?: string
+  guests?: string
+  province?: string
+  keyword?: string
+  minPrice?: string
+  maxPrice?: string
+  minRating?: string
+  minCapacity?: string
+  category?: string
+  verification?: string
+  facilities?: string
+  accessibility?: string
+  sort?: string
+}
+
+export async function listCampsites(q: CampsiteSearchFilters = {}) {
+  const from = q.from ?? ''
+  const to = q.to ?? ''
+  const guests = Number(q.guests ?? 1)
+
+  const validDate = (value: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+    const date = new Date(`${value}T00:00:00Z`)
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
+  }
+
+  if (!validDate(from) || !validDate(to) || to <= from) {
+    throw httpError(400, 'invalid_input', 'Check-in and check-out must be valid dates, with check-out after check-in.')
+  }
+
+  const nights = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000
+
+  if (nights > 366) {
+    throw httpError(400, 'invalid_input', 'A stay cannot exceed 366 nights.')
+  }
+
+  if (!Number.isInteger(guests) || guests < 1 || guests > 60) {
+    throw httpError(400, 'invalid_input', 'Guests must be between 1 and 60.')
+  }
+
+  const conditions: string[] = []
+  const params: unknown[] = [from, to, guests]
+
+  conditions.push(`
+    not exists (
+      select 1
+        from campsite_availability(pc.id, $1::date, $2::date) a
+       where a.remaining < $3 or a.is_closed
+    )
+  `)
+
+  const add = (value: unknown) => {
+    params.push(value)
+    return `$${params.length}`
+  }
+
+  if (q.province && q.province !== 'all') {
+    conditions.push(`pc.province = ${add(q.province)}`)
+  }
+
+  if (q.keyword?.trim()) {
+    const term = add(`%${q.keyword.trim()}%`)
+    conditions.push(`(
+      pc.name ilike ${term}
+      or pc.province ilike ${term}
+      or coalesce(pc.district, '') ilike ${term}
+      or pc.address ilike ${term}
+      or pc.description ilike ${term}
+      or array_to_string(pc.facilities, ' ') ilike ${term}
+      or array_to_string(pc.services, ' ') ilike ${term}
+    )`)
+  }
+
+  const numericFilters = [
+    ['minPrice', 'pc.base_price_vnd >='],
+    ['maxPrice', 'pc.base_price_vnd <='],
+    ['minRating', 'coalesce(pc.avg_rating, 0) >='],
+    ['minCapacity', 'pc.max_capacity >='],
+  ] as const
+
+  for (const [key, expression] of numericFilters) {
+    const raw = q[key]
+    if (raw === undefined || raw === '') continue
+
+    const value = Number(raw)
+    if (!Number.isFinite(value) || value < 0) {
+      throw httpError(400, 'invalid_input', `Invalid ${key} filter.`)
+    }
+
+    conditions.push(`${expression} ${add(value)}`)
+  }
+
+  if (q.category && q.category !== 'all') {
+    conditions.push(`pc.category::text = ${add(q.category)}`)
+  }
+
+  if (q.verification && q.verification !== 'all') {
+    if (!['approved', 'pending', 'rejected', 'none'].includes(q.verification)) {
+      throw httpError(400, 'invalid_input', 'Invalid verification filter.')
+    }
+    conditions.push(`pc.verification_status = ${add(q.verification)}`)
+  }
+
+  for (const [key, column] of [
+    ['facilities', 'pc.facilities'],
+    ['accessibility', 'pc.accessibility'],
+  ] as const) {
+    const raw = q[key]
+    if (!raw) continue
+
+    const values = raw.split(',').map((value) => value.trim()).filter(Boolean)
+    if (values.length > 20) {
+      throw httpError(400, 'invalid_input', 'Too many selected filters.')
+    }
+
+    if (values.length) {
+      conditions.push(`${column} @> ${add(values)}::text[]`)
+    }
+  }
+
+  const sortOptions: Record<string, string> = {
+    rel: 'coalesce(pc.avg_rating, 0) desc, pc.review_count desc, pc.name',
+    plo: 'pc.base_price_vnd asc, pc.name',
+    phi: 'pc.base_price_vnd desc, pc.name',
+    rate: 'coalesce(pc.avg_rating, 0) desc, pc.review_count desc',
+    cap: 'pc.max_capacity desc, pc.name',
+  }
+
+  const sort = sortOptions[q.sort ?? 'rel']
+  if (!sort) {
+    throw httpError(400, 'invalid_input', 'Invalid sort option.')
+  }
+
   const { rows } = await pool.query<PublicCampsiteRow>(
     `${publicCampsiteSelect}
-      order by coalesce(pc.avg_rating, 0) desc, pc.review_count desc, pc.name`,
+      where ${conditions.join(' and ')}
+      order by ${sort}`,
+    params,
   )
 
   return rows.map(toSummary)
