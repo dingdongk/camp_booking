@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { useLoaderData, useNavigate } from 'react-router-dom'
-import { listMyBookings } from '../../api/bookings'
+import { useLoaderData, useNavigate, useRevalidator } from 'react-router-dom'
+import { cancelMyBooking, listMyBookings } from '../../api/bookings'
 import { ReviewDialog } from '../../components/booking/ReviewDialog'
 import { BookingBadge } from '../../components/ui/Badges'
 import { useFeedback } from '../../components/ui/Feedback'
@@ -26,13 +26,24 @@ function inTab(b: BookingView, tab: Tab) {
 export default function MyBookingsPage() {
   const { bookings } = useLoaderData<typeof loader>()
   const navigate = useNavigate()
-  const { notConnected, confirm } = useFeedback()
+  const { notConnected, confirm, toast } = useFeedback()
+  const revalidator = useRevalidator()
   const [tab, setTab] = useState<Tab>('all')
   const [reviewing, setReviewing] = useState<BookingView | null>(null)
   const list = bookings.filter((b) => inTab(b, tab))
   const upcoming = bookings.filter((b) => ['confirmed', 'arrived', 'checked_in'].includes(b.status)).length
   const completed = bookings.filter((b) => b.status === 'completed').length
 
+  async function handleCancel(id: string) {
+    try {
+      await cancelMyBooking(id)
+      toast('Booking cancelled successfully.')
+      revalidator.revalidate()
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not cancel this booking.')
+    }
+  }
+  
   return (
     <div className="wrap">
       <div className="sec">
@@ -62,7 +73,18 @@ export default function MyBookingsPage() {
               <div className="col" style={{ flex: '0 0 190px', gap: 8 }}>
                 <button className="btn s w" onClick={() => navigate(`/me/bookings/${b.id}`)}>View details</button>
                 {b.actions.cancel && (
-                  <button className="btn d s w" onClick={() => confirm({ title: `Cancel booking ${b.ref}?`, body: `Your stay at ${b.site.name} is cancelled and the places are released.`, ok: 'Cancel booking', danger: true })}>Cancel booking</button>
+                  <button
+                    className="btn d s w"
+                    onClick={() => confirm({
+                      title: `Cancel booking ${b.ref}?`,
+                      body: `Your stay at ${b.site.name} is cancelled and the places are released.`,
+                      ok: 'Cancel booking',
+                      danger: true,
+                      onConfirm: () => { void handleCancel(b.id) },
+                    })}
+                  >
+                    Cancel booking
+                  </button>
                 )}
                 {b.actions.arrive && <button className="btn p s w" onClick={notConnected}>Confirm arrival</button>}
                 {b.actions.checkout && <button className="btn p s w" onClick={notConnected}>Confirm check-out</button>}

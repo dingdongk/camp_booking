@@ -63,6 +63,41 @@ export async function getOwnerProfile(ownerId: string) {
   return toView(await loadRow(ownerId))
 }
 
+type CamperProfileRow = {
+  full_name: string
+  email: string
+  phone: string | null
+  date_of_birth: string | null
+  city: string | null
+  bio: string | null
+  notification_prefs: string[]
+  created_at: Date
+}
+
+export async function getCamperProfile(userId: string) {
+  const { rows } = await pool.query<CamperProfileRow>(
+    `select full_name, email, phone, date_of_birth, city, bio,
+            notification_prefs, created_at
+       from profiles
+      where id = $1`,
+    [userId],
+  )
+
+  const r = rows[0]
+  if (!r) throw httpError(404, 'not_found', 'Profile not found.')
+
+  return {
+    name: r.full_name,
+    dob: r.date_of_birth ?? '',
+    email: r.email,
+    phone: r.phone ?? '',
+    city: r.city ?? '',
+    bio: r.bio ?? '',
+    since: r.created_at.toISOString(),
+    notifications: r.notification_prefs,
+  }
+}
+
 export async function saveOwnerProfile(ownerId: string, body: OwnerProfileBody) {
   let logoPath: string | undefined
   let oldLogoPath: string | null = null

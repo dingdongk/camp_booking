@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { useLoaderData, useNavigate, type LoaderFunctionArgs } from 'react-router-dom'
-import { getBookingDetail } from '../../api/bookings'
+import { useLoaderData, useNavigate, useRevalidator, type LoaderFunctionArgs } from 'react-router-dom'
+import { cancelMyBooking, getBookingDetail } from '../../api/bookings'
 import { ReviewDialog } from '../../components/booking/ReviewDialog'
 import { Timeline } from '../../components/booking/Timeline'
 import { BookingBadge, VerBadge } from '../../components/ui/Badges'
@@ -14,20 +14,41 @@ export async function loader({ params }: LoaderFunctionArgs) {
 export default function BookingDetailPage() {
   const { booking: b, timeline } = useLoaderData<typeof loader>()
   const navigate = useNavigate()
-  const { notConnected, confirm } = useFeedback()
+  const revalidator = useRevalidator()
+  const { notConnected, confirm, toast } = useFeedback()
   const [reviewing, setReviewing] = useState(false)
+
   const openSite = () => navigate(`/campsites/${b.siteId}`)
-  const actionNote = b.status === 'confirmed' ? `Cancellation is free up to 24 hours before ${fmtDate(b.from)}.`
-    : b.status === 'completed' && !b.reviewed ? 'This stay is completed — you can leave one verified review.'
-    : 'Actions appear as the booking moves through its stages.'
+
+  async function handleCancel() {
+    try {
+      await cancelMyBooking(b.id)
+      toast('Booking cancelled successfully.')
+      revalidator.revalidate()
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not cancel this booking.')
+    }
+  }
+
+  const actionNote = b.status === 'confirmed'
+    ? `Cancellation is free up to 24 hours before ${fmtDate(b.from)}.`
+    : b.status === 'completed' && !b.reviewed
+      ? 'This stay is completed — you can leave one verified review.'
+      : 'Actions appear as the booking moves through its stages.'
 
   return (
     <div className="wrap">
       <button className="bk" onClick={() => navigate('/me/bookings')}>← Back to my bookings</button>
       <div className="sec" style={{ marginTop: 8 }}>
-        <div><h1 style={{ fontSize: 27 }}>Booking {b.ref}</h1><p className="mut" style={{ marginTop: 6 }}>Requested {fmtDate(b.created)} · {b.site.name}</p></div>
-        <div className="row mla" style={{ marginLeft: 'auto' }}><BookingBadge status={b.status} /></div>
+        <div>
+          <h1 style={{ fontSize: 27 }}>Booking {b.ref}</h1>
+          <p className="mut" style={{ marginTop: 6 }}>Requested {fmtDate(b.created)} · {b.site.name}</p>
+        </div>
+        <div className="row mla" style={{ marginLeft: 'auto' }}>
+          <BookingBadge status={b.status} />
+        </div>
       </div>
+
       <div className="body" style={{ gap: 24, alignItems: 'flex-start', marginTop: 16 }}>
         <div className="main" style={{ flex: '999 1 520px' }}>
           <div className="card pad24">
@@ -54,12 +75,22 @@ export default function BookingDetailPage() {
             <h3>Check-in and check-out</h3>
             <div className="grid g2" style={{ gap: 14, marginTop: 14 }}>
               <div className="card pad" style={{ boxShadow: 'none' }}>
-                <div className="row"><b>Arrival</b><span className={`${b.arrived ? 'bg ok' : 'bg mu'} mla`} style={{ marginLeft: 'auto' }}>{b.checkedIn ? 'Checked in' : b.arrived ? 'Arrival confirmed' : 'Not yet confirmed'}</span></div>
+                <div className="row">
+                  <b>Arrival</b>
+                  <span className={`${b.arrived ? 'bg ok' : 'bg mu'} mla`} style={{ marginLeft: 'auto' }}>
+                    {b.checkedIn ? 'Checked in' : b.arrived ? 'Arrival confirmed' : 'Not yet confirmed'}
+                  </span>
+                </div>
                 <p className="mut" style={{ marginTop: 7 }}>You confirm you have arrived, then the owner checks you in.</p>
                 {b.actions.arrive && <button className="btn p w" style={{ marginTop: 10 }} onClick={notConnected}>Confirm my arrival</button>}
               </div>
               <div className="card pad" style={{ boxShadow: 'none' }}>
-                <div className="row"><b>Check-out</b><span className={`${b.checkedOut ? 'bg ok' : 'bg mu'} mla`} style={{ marginLeft: 'auto' }}>{b.status === 'completed' ? 'Stay completed' : b.checkedOut ? 'Camper confirmed' : 'Not yet confirmed'}</span></div>
+                <div className="row">
+                  <b>Check-out</b>
+                  <span className={`${b.checkedOut ? 'bg ok' : 'bg mu'} mla`} style={{ marginLeft: 'auto' }}>
+                    {b.status === 'completed' ? 'Stay completed' : b.checkedOut ? 'Camper confirmed' : 'Not yet confirmed'}
+                  </span>
+                </div>
                 <p className="mut" style={{ marginTop: 7 }}>Confirm check-out after your stay to complete the booking.</p>
                 {b.actions.checkout && <button className="btn p w" style={{ marginTop: 10 }} onClick={notConnected}>Confirm check-out</button>}
               </div>
@@ -70,7 +101,18 @@ export default function BookingDetailPage() {
             <h3>Available actions</h3>
             <div className="row" style={{ gap: 10, marginTop: 12 }}>
               {b.actions.cancel && (
-                <button className="btn d" onClick={() => confirm({ title: `Cancel booking ${b.ref}?`, body: `Your stay at ${b.site.name} is cancelled and the places are released.`, ok: 'Cancel booking', danger: true })}>Cancel this booking</button>
+                <button
+                  className="btn d"
+                  onClick={() => confirm({
+                    title: `Cancel booking ${b.ref}?`,
+                    body: `Your stay at ${b.site.name} is cancelled and the places are released.`,
+                    ok: 'Cancel booking',
+                    danger: true,
+                    onConfirm: () => { void handleCancel() },
+                  })}
+                >
+                  Cancel this booking
+                </button>
               )}
               {b.actions.review && <button className="btn a" onClick={() => setReviewing(true)}>Write your review</button>}
               <button className="btn" onClick={openSite}>View campsite</button>
@@ -82,7 +124,10 @@ export default function BookingDetailPage() {
 
         <aside style={{ flex: '0 0 330px' }}>
           <div className="card" style={{ overflow: 'hidden' }}>
-            <div className="ph" style={{ background: b.site.hue, height: 124 }}><span className="pl">{b.site.prov}</span><div className="tl"><VerBadge ver={b.site.ver} /></div></div>
+            <div className="ph" style={{ background: b.site.hue, height: 124 }}>
+              <span className="pl">{b.site.prov}</span>
+              <div className="tl"><VerBadge ver={b.site.ver} /></div>
+            </div>
             <div className="pad24">
               <h4>{b.site.name}</h4>
               <p className="mut" style={{ marginTop: 4 }}>{b.site.addr} · {b.site.prov}</p>

@@ -1,31 +1,91 @@
 import { useState } from 'react'
 import { useLoaderData, useNavigate, type LoaderFunctionArgs } from 'react-router-dom'
-import { getBookingDraft } from '../../api/bookings'
+import { createMyBooking, getBookingDraft } from '../../api/bookings'
 import { VerBadge } from '../../components/ui/Badges'
 import { useFeedback } from '../../components/ui/Feedback'
 import { fmtDate, nightsBetween, vnd } from '../../utils/format'
+import { DEFAULT_SEARCH } from '../../api/campsites'
 
-export async function loader({ params }: LoaderFunctionArgs) {
-  return getBookingDraft(params.id!)
+export async function loader({ params, request }: LoaderFunctionArgs) {
+  const url = new URL(request.url)
+
+  const search = {
+    from: url.searchParams.get('from') || DEFAULT_SEARCH.from,
+    to: url.searchParams.get('to') || DEFAULT_SEARCH.to,
+    guests: Number(url.searchParams.get('guests')) || DEFAULT_SEARCH.guests,
+  }
+
+  return getBookingDraft(params.id!, search)
 }
 
 export default function BookingPage() {
   const { site: s, search, contact } = useLoaderData<typeof loader>()
   const navigate = useNavigate()
-  const { notConnected } = useFeedback()
+  const { toast } = useFeedback()
   const [f, setF] = useState(search)
   const [bk, setBk] = useState({ ...contact, arrival: '14:00 - 17:00', gear: 'I bring my own tent', note: '', rules: false })
+  const [submitting, setSubmitting] = useState(false)
 
   const n = nightsBetween(f.from, f.to)
-  const ok = n >= 1 && s.placesLeft >= f.guests
-  const availMsg = n < 1 ? 'Choose a check-out date after the check-in date.'
-    : s.placesLeft <= 0 ? 'No places left for those nights. Pick other dates or a smaller group.'
-    : s.placesLeft < f.guests ? `Only ${s.placesLeft} places are free for those nights — you asked for ${f.guests}.`
-    : `${s.placesLeft} of ${s.cap} places free for all ${n} nights. You can request this stay.`
+  const ok = !!f.from && !!f.to && n >= 1 &&
+  Number.isInteger(f.guests) && f.guests >= 1
+
+  const availMsg = !ok
+    ? 'Choose valid dates and enter at least one guest.'
+    : `Your stay is ${n} night(s). Availability will be checked when you submit your request.`
   const total = n * s.price
   const setB = (k: 'name' | 'phone' | 'email' | 'arrival' | 'gear' | 'note') =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setBk({ ...bk, [k]: e.target.value })
 
+  const submit = async () => {
+    if (submitting) return
+
+    if (!ok) {
+      toast('Please enter valid dates and guest count.')
+      return
+    }
+
+    if (!bk.name.trim() || !bk.phone.trim() || !bk.email.trim()) {
+      toast('Please complete your name, phone number and email.')
+      return
+    }
+
+    if (!bk.email.includes('@')) {
+      toast('Please enter a valid email address.')
+      return
+    }
+
+    if (!bk.rules) {
+      toast('Please confirm that you have read the campsite rules and cancellation policy.')
+      return
+    }
+
+    setSubmitting(true)
+
+    try {
+      const booking = await createMyBooking({
+        campsiteId: s.id,
+        checkIn: f.from,
+        checkOut: f.to,
+        guests: f.guests,
+        contactName: bk.name.trim(),
+        contactPhone: bk.phone.trim(),
+        contactEmail: bk.email.trim(),
+        arrivalWindow: bk.arrival,
+        gear: bk.gear,
+        note: bk.note.trim() || undefined,
+      })
+
+      toast('Your booking request was submitted successfully.')
+      navigate(`/me/bookings/${booking.id}`)
+    } catch (error) {
+      toast(error instanceof Error
+        ? error.message
+        : 'Could not submit your booking request.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
   return (
     <div className="wrap" style={{ maxWidth: 1080 }}>
       <button className="bk" onClick={() => navigate(`/campsites/${s.id}`)}>← Back to campsite</button>
@@ -92,7 +152,14 @@ export default function BookingPage() {
               </div>
               <div className="row" style={{ marginTop: 12, alignItems: 'baseline' }}><b>Estimated total</b><b className="mla" style={{ marginLeft: 'auto', fontSize: 19, color: 'var(--forest)' }}>{vnd(total)}</b></div>
               <p className="mut" style={{ marginTop: 6 }}>Settled directly with the owner at the campsite.</p>
-              <button className="btn p w" style={{ marginTop: 14 }} onClick={notConnected} disabled={!ok}>Submit booking request</button>
+              <button
+                className="btn p w"
+                style={{ marginTop: 14 }}
+                onClick={submit}
+                disabled={!ok || submitting}
+              >
+                {submitting ? 'Submitting…' : 'Submit booking request'}
+              </button>
               <p className="mut" style={{ marginTop: 9, textAlign: 'center' }}>You can cancel free of charge up to 24 hours before arrival.</p>
             </div>
           </div>
