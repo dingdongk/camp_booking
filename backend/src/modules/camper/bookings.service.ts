@@ -1,10 +1,11 @@
-import { asUser } from '../../db/tx.js'
+import { asUser, withTransaction } from '../../db/tx.js'
 import { httpError } from '../../utils/errors.js'
-import { release } from '../bookings/capacity.js'
+import { release, reserve } from '../bookings/capacity.js'
 import {
   assertStatusChange,
   HOLDS_CAPACITY,
   nightsBetween,
+  totalPrice,
   vnToday,
   type BookingStatus,
 } from '../bookings/rules.js'
@@ -221,8 +222,24 @@ type CreateBookingInput = {
   note?: string
 }
 
+
 export async function createMyBooking(camperId: string, input: CreateBookingInput) {
-  return asUser(camperId, async (client) => {
+  return withTransaction(async (client) => {
+    // Confirm the caller is still an active camper.
+    const camperResult = await client.query(
+      `select 1
+         from profiles
+        where id = $1
+          and role = 'camper'
+          and status = 'active'
+        for share`,
+      [camperId],
+    )
+
+    if (camperResult.rowCount !== 1) {
+      throw httpError(403, 'forbidden', 'An active camper account is required to book.')
+    }
+
     // Validate the dates, including impossible calendar dates.
     const validDate = (value: string) => {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
@@ -245,7 +262,7 @@ export async function createMyBooking(camperId: string, input: CreateBookingInpu
       throw httpError(400, 'invalid_guests', 'Please provide a valid guest count.')
     }
 
-    // Only listed, active campsites can receive booking requests.
+    // Lock the campsite while checking its listing and capacity settings.
     const siteResult = await client.query<{
       id: string
       base_price_vnd: number
@@ -255,7 +272,8 @@ export async function createMyBooking(camperId: string, input: CreateBookingInpu
          from campsites
         where id = $1
           and listing_status = 'listed'
-          and is_active = true`,
+          and is_active = true
+        for share`,
       [input.campsiteId],
     )
 
@@ -269,54 +287,54 @@ export async function createMyBooking(camperId: string, input: CreateBookingInpu
       throw httpError(400, 'invalid_guests', 'Guest count exceeds this campsite capacity.')
     }
 
-    // Reserve capacity and create the booking in the same transaction.
-    // Reserve capacity and create the booking atomically in the database.
-const inserted = await client.query<{ id: string }>(
-  `select public.create_camper_booking(
-     $1::uuid,
-     $2::date,
-     $3::date,
-     $4::integer,
-     $5::text,
-     $6::text,
-     $7::text,
-     $8::text,
-     $9::text,
-     $10::text
-   ) as id`,
-  [
-    input.campsiteId,
-    input.checkIn,
-    input.checkOut,
-    input.guests,
-    input.contactName,
-    input.contactPhone,
-    input.contactEmail,
-    input.arrivalWindow,
-    input.gear,
-    input.note?.trim() || null,
-  ],
-)
+    // Lock and reserve capacity for every night. Any failure rolls back the transaction.
+    await reserve(
+      client,
+      input.campsiteId,
+      input.checkIn,
+      input.checkOut,
+      input.guests,
+    )
 
-console.log('[BOOKING RPC RESULT]', {
-  rowCount: inserted.rowCount,
-  rows: inserted.rows,
-})
+    // Create the booking in the same transaction as the reservation.
+    const inserted = await client.query<{ id: string }>(
+      `insert into bookings (
+         campsite_id,
+         camper_id,
+         check_in,
+         check_out,
+         guests,
+         total_price_vnd,
+         contact_name,
+         contact_phone,
+         contact_email,
+         arrival_window,
+         gear,
+         note
+       )
+       values ($1, $2, $3::date, $4::date, $5, $6, $7, $8, $9, $10, $11, $12)
+       returning id`,
+      [
+        input.campsiteId,
+        camperId,
+        input.checkIn,
+        input.checkOut,
+        input.guests,
+        totalPrice(site.base_price_vnd, input.checkIn, input.checkOut),
+        input.contactName.trim(),
+        input.contactPhone.trim(),
+        input.contactEmail.trim(),
+        input.arrivalWindow,
+        input.gear,
+        input.note?.trim() || null,
+      ],
+    )
 
-if (!inserted.rows[0]?.id) {
-  throw new Error('Booking RPC did not return a booking ID')
-}
+    const bookingId = inserted.rows[0]?.id
 
-const bookingId = inserted.rows[0].id
-  const debug = await client.query(
-    `select
-      auth.uid()::text as auth_uid,
-      current_user as db_role,
-      (select count(*)::int from public.bookings where id = $1) as visible_booking_count,
-      (select count(*)::int from public.campsites where id = $2) as visible_campsite_count`,
-    [bookingId, input.campsiteId],
-  )
-  console.log('[BOOKING DEBUG]', debug.rows[0])
+    if (!bookingId) {
+      throw new Error('Booking insert did not return a booking ID')
+    }
 
     // Return the booking in the same format used by booking history.
     const result = await client.query<CamperBookingRow>(
@@ -325,9 +343,14 @@ const bookingId = inserted.rows[0].id
       [bookingId, camperId],
     )
 
+    if (!result.rows[0]) {
+      throw new Error('Created booking could not be retrieved')
+    }
+
     return toCamperBookingView(result.rows[0])
   })
 }
+
 
 export async function cancelMyBooking(
   camperId: string,
