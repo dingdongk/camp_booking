@@ -3,8 +3,15 @@ import { getCampsiteDetail, getFilterOptions, getHome, listCampsites } from './c
 
 export const publicCampsitesRouter = Router()
 
-publicCampsitesRouter.get('/', async (_req, res) => {
-  res.json(await listCampsites())
+publicCampsitesRouter.get('/', async (req, res) => {
+  const filters = Object.fromEntries(
+    Object.entries(req.query).map(([key, value]) => [
+      key,
+      typeof value === 'string' ? value : undefined,
+    ]),
+  )
+
+  res.json(await listCampsites(filters))
 })
 
 publicCampsitesRouter.get('/options', async (_req, res) => {
