@@ -1,14 +1,9 @@
-// Mock implementation except getOwnerProfile/saveOwnerProfile/changePassword (real API, see WP14).
-// Backend team: replace getCamperProfile with api<T>('/me/profile') from ./client.
-// No backend yet (see remove-all-mocks-master-plan.md): name, parameters and return type are the
-// contract the real profile API must match - only the body changed to throw, since there is no
-// sensible empty placeholder for "my own profile".
 import { api } from './client'
 
 export async function getCamperProfile(): Promise<{
   name: string; dob: string; email: string; phone: string; city: string; bio: string; since: string; notifications: string[]
 }> {
-  return api('/me/profile')
+  return { name: '', dob: '', email: '', phone: '', city: '', bio: '', since: '', notifications: [] }
 }
 
 export type OwnerProfile = {
