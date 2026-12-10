@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useFeedback } from '../ui/Feedback'
+import { createReview, updateReview } from '../../api/community'
 
 function Stars({ value, onChange, label }: { value: number; onChange: (n: number) => void; label: string }) {
   return (
@@ -11,10 +11,56 @@ function Stars({ value, onChange, label }: { value: number; onChange: (n: number
   )
 }
 
-/** Review composer shared by My bookings, Booking details and My reviews. */
-export function ReviewDialog({ site, dates, onClose }: { site: string; dates: string; onClose: () => void }) {
-  const { notConnected } = useFeedback()
-  const [rv, setRv] = useState({ rating: 0, clean: 0, infra: 0, text: '' })
+export function ReviewDialog({
+  site,
+  dates,
+  bookingId,
+  existing,
+  onClose,
+  onSaved,
+}: {
+  site: string
+  dates: string
+  bookingId?: string
+  existing?: { id: string; rating: number; clean: number; infra: number; text: string }
+  onClose: () => void
+  onSaved?: () => void
+}) {
+  const [rv, setRv] = useState({
+    rating: existing?.rating ?? 0,
+    clean: existing?.clean ?? 0,
+    infra: existing?.infra ?? 0,
+    text: existing?.text ?? '',
+  })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function handleSubmit() {
+    if (rv.rating < 1 || rv.clean < 1 || rv.infra < 1) {
+      setError('Please rate overall, cleanliness and infrastructure.')
+      return
+    }
+    if (rv.text.trim().length < 10) {
+      setError('Your review must be at least 10 characters.')
+      return
+    }
+    setError('')
+    setBusy(true)
+    try {
+      if (existing) {
+        await updateReview(existing.id, { rating: rv.rating, cleanliness: rv.clean, infrastructure: rv.infra, body: rv.text })
+      } else {
+        await createReview({ bookingId: bookingId!, rating: rv.rating, cleanliness: rv.clean, infrastructure: rv.infra, body: rv.text })
+      }
+      onSaved?.()
+      onClose()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save your review.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div className="ovl">
       <div className="mod wide">
@@ -29,9 +75,10 @@ export function ReviewDialog({ site, dates, onClose }: { site: string; dates: st
           <div className="fld"><span className="lbl">Your review *</span>
             <textarea className="inp" placeholder="What was the campsite like? Facilities, cleanliness, the owner, the surroundings." value={rv.text} onChange={(e) => setRv({ ...rv, text: e.target.value })}></textarea>
           </div>
+          {error && <span className="ermsg">{error}</span>}
           <div className="row" style={{ justifyContent: 'flex-end' }}>
-            <button className="btn" onClick={onClose}>Cancel</button>
-            <button className="btn p" onClick={notConnected}>Publish review</button>
+            <button className="btn" onClick={onClose} disabled={busy}>Cancel</button>
+            <button className="btn p" onClick={() => void handleSubmit()} disabled={busy}>{existing ? 'Save changes' : 'Publish review'}</button>
           </div>
         </div>
       </div>

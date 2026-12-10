@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLoaderData, useNavigate, useRevalidator, type LoaderFunctionArgs } from 'react-router-dom'
-import { cancelMyBooking, getBookingDetail } from '../../api/bookings'
+import { cancelMyBooking, confirmArrival, getBookingDetail } from '../../api/bookings'
 import { ReviewDialog } from '../../components/booking/ReviewDialog'
 import { Timeline } from '../../components/booking/Timeline'
 import { BookingBadge, VerBadge } from '../../components/ui/Badges'
@@ -27,6 +27,16 @@ export default function BookingDetailPage() {
       revalidator.revalidate()
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Could not cancel this booking.')
+    }
+  }
+
+  async function handleArrive() {
+    try {
+      await confirmArrival(b.id)
+      toast('Arrival confirmed.')
+      revalidator.revalidate()
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not confirm arrival.')
     }
   }
 
@@ -82,7 +92,7 @@ export default function BookingDetailPage() {
                   </span>
                 </div>
                 <p className="mut" style={{ marginTop: 7 }}>You confirm you have arrived, then the owner checks you in.</p>
-                {b.actions.arrive && <button className="btn p w" style={{ marginTop: 10 }} onClick={notConnected}>Confirm my arrival</button>}
+                {b.actions.arrive && <button className="btn p w" style={{ marginTop: 10 }} onClick={() => void handleArrive()}>Confirm my arrival</button>}
               </div>
               <div className="card pad" style={{ boxShadow: 'none' }}>
                 <div className="row">
@@ -148,7 +158,15 @@ export default function BookingDetailPage() {
           </div>
         </aside>
       </div>
-      {reviewing && <ReviewDialog site={b.site.name} dates={`${fmtDate(b.from)} → ${fmtDate(b.to)}`} onClose={() => setReviewing(false)} />}
+      {reviewing && (
+        <ReviewDialog
+          site={b.site.name}
+          dates={`${fmtDate(b.from)} → ${fmtDate(b.to)}`}
+          bookingId={b.id}
+          onClose={() => setReviewing(false)}
+          onSaved={() => { toast('Review published.'); revalidator.revalidate() }}
+        />
+      )}
     </div>
   )
 }

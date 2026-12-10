@@ -1,7 +1,8 @@
-import { useState } from 'react'
-import { useLoaderData, useNavigate, useSearchParams, type LoaderFunctionArgs } from 'react-router-dom'
-import { DEFAULT_SEARCH, getCampsiteDetail } from '../../api/campsites'
-import { getFavoriteIds } from '../../api/community'
+import { useRef, useState } from 'react'
+import { useLoaderData, useNavigate, useRevalidator, useSearchParams, type LoaderFunctionArgs } from 'react-router-dom'
+import { DEFAULT_SEARCH, getCampsiteDetail, getOwnerCampsiteView } from '../../api/campsites'
+import { createReport, getFavoriteIds } from '../../api/community'
+import { flagReview, replyToReview } from '../../api/owner'
 import { useSession } from '../../auth/session'
 import { CampsiteCard, FavButton } from '../../components/campsite/CampsiteCard'
 import { SiteMap } from '../../components/map/CampsiteMap'
@@ -13,21 +14,99 @@ import { VER } from '../../utils/labels'
 const STAY_HUES = ['#2F5D3A', '#6B5A38', '#24596B']
 const photoStyle = (url: string) => ({ backgroundImage: `url(${url})`, backgroundSize: 'cover', backgroundPosition: 'center' }) as const
 
+function readAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve((reader.result as string).split(',')[1] ?? '')
+    reader.onerror = () => reject(new Error('Could not read this file.'))
+    reader.readAsDataURL(file)
+  })
+}
+
 export async function loader({ params, request }: LoaderFunctionArgs) {
   const month = new URL(request.url).searchParams.get('month') ?? currentMonth()
   const [detail, favorites] = await Promise.all([getCampsiteDetail(params.id!, month), getFavoriteIds()])
   return { ...detail, month, favorites }
 }
 
+export async function ownerLoader({ params, request }: LoaderFunctionArgs) {
+  const month = new URL(request.url).searchParams.get('month') ?? currentMonth()
+  const [detail, favorites] = await Promise.all([getOwnerCampsiteView(params.id!, month), getFavoriteIds()])
+  return { ...detail, month, favorites }
+}
+
 export default function CampsiteDetailPage() {
   const { site: s, owner, reviews, similar, calendar, month, favorites } = useLoaderData<typeof loader>()
   const navigate = useNavigate()
+  const revalidator = useRevalidator()
   const [, setParams] = useSearchParams()
-  const { notConnected } = useFeedback()
+  const { toast } = useFeedback()
   const isOwnerView = useSession()?.role === 'owner'
   const [dates, setDates] = useState(DEFAULT_SEARCH)
   const [report, setReport] = useState({ open: false, cat: '', text: '' })
   const [slide, setSlide] = useState(0)
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({})
+  const [replyBusy, setReplyBusy] = useState<string | null>(null)
+  const [reportDrafts, setReportDrafts] = useState<Record<string, string>>({})
+  const [reportBusy, setReportBusy] = useState<string | null>(null)
+  const [siteReportFile, setSiteReportFile] = useState<{ fileName: string; data: string } | null>(null)
+  const [siteReportBusy, setSiteReportBusy] = useState(false)
+  const siteReportFileInputRef = useRef<HTMLInputElement>(null)
+
+  async function handleReply(reviewId: string) {
+    const text = (replyDrafts[reviewId] ?? '').trim()
+    if (!text) return
+    setReplyBusy(reviewId)
+    try {
+      await replyToReview(s.id, reviewId, text)
+      toast('Reply published.')
+      revalidator.revalidate()
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not publish your reply.')
+    } finally {
+      setReplyBusy(null)
+    }
+  }
+
+  async function handleReport(reviewId: string) {
+    const reason = (reportDrafts[reviewId] ?? '').trim()
+    if (!reason) return
+    setReportBusy(reviewId)
+    try {
+      await flagReview(s.id, reviewId, reason)
+      toast('Report submitted.')
+      revalidator.revalidate()
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not submit your report.')
+    } finally {
+      setReportBusy(null)
+    }
+  }
+
+  async function handleSiteReportFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (file.size > 10 * 1024 * 1024) {
+      toast('File is larger than the 10 MB limit.')
+      return
+    }
+    setSiteReportFile({ fileName: file.name, data: await readAsBase64(file) })
+  }
+
+  async function handleSiteReport() {
+    if (!report.cat || !report.text.trim()) return
+    setSiteReportBusy(true)
+    try {
+      await createReport(s.id, report.cat, report.text.trim(), siteReportFile ?? undefined)
+      toast('Report submitted.')
+      setReport({ open: false, cat: '', text: '' })
+      setSiteReportFile(null)
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not submit your report.')
+    } finally {
+      setSiteReportBusy(false)
+    }
+  }
 
   const cover = s.photos.find((p) => p.isCover) ?? s.photos[0]
   const rest = s.photos.filter((p) => p !== cover)
@@ -71,7 +150,7 @@ export default function CampsiteDetailPage() {
           </div>
         </div>
         <div className="row mla" style={{ marginLeft: 'auto', gap: 9 }}>
-          <FavButton initial={favorites.includes(s.id)} />
+          <FavButton campsiteId={s.id} initial={favorites.includes(s.id)} />
           <a className="btn s" href={gmaps} target="_blank" rel="noopener">View on Google Maps</a>
           <button className="btn p s" onClick={book} disabled={isOwnerView}>Request to book</button>
         </div>
@@ -206,6 +285,35 @@ export default function CampsiteDetailPage() {
                     <div className="row" style={{ gap: 9 }}><b>{r.author}</b><span className="bg ok">Verified stay</span><span className="mut mla" style={{ marginLeft: 'auto' }}>{fmtDate(r.date)}</span></div>
                     <div className="star" style={{ marginTop: 3 }}>★ {r.rating.toFixed(1)} <span className="mut">Cleanliness {r.clean} · Infrastructure {r.infra}</span></div>
                     <p style={{ marginTop: 6 }}>{r.text}</p>
+                    {r.ownerReply && <div className="okmsg" style={{ marginTop: 10, marginLeft: 46 }}><b>Campsite owner:</b> {r.ownerReply}</div>}
+                    {isOwnerView && !r.ownerReply && (
+                      <div className="row" style={{ marginTop: 10, marginLeft: 46, gap: 8 }}>
+                        <input
+                          className="inp"
+                          placeholder="Reply to this review..."
+                          value={replyDrafts[r.id] ?? ''}
+                          onChange={(e) => setReplyDrafts({ ...replyDrafts, [r.id]: e.target.value })}
+                        />
+                        <button className="btn p s" disabled={replyBusy === r.id} onClick={() => void handleReply(r.id)}>Reply</button>
+                      </div>
+                    )}
+                    {isOwnerView && (
+                      r.flagged ? (
+                        <p className="mut" style={{ marginTop: 8, marginLeft: 46 }}>Report pending review</p>
+                      ) : (r.flagCount ?? 0) >= 2 ? (
+                        <p className="mut" style={{ marginTop: 8, marginLeft: 46 }}>Report limit reached for this review</p>
+                      ) : (
+                        <div className="row" style={{ marginTop: 8, marginLeft: 46, gap: 8 }}>
+                          <input
+                            className="inp"
+                            placeholder="Report this review..."
+                            value={reportDrafts[r.id] ?? ''}
+                            onChange={(e) => setReportDrafts({ ...reportDrafts, [r.id]: e.target.value })}
+                          />
+                          <button className="btn d s" disabled={reportBusy === r.id} onClick={() => void handleReport(r.id)}>Report</button>
+                        </div>
+                      )
+                    )}
                   </div>
                 </div>
               ))}
@@ -275,21 +383,26 @@ export default function CampsiteDetailPage() {
               <div className="fld"><span className="lbl">Report category *</span>
                 <select className="inp" value={report.cat} onChange={(e) => setReport({ ...report, cat: e.target.value })}>
                   <option value="">Select a category</option>
-                  <option value="Inactive campsite">Inactive campsite</option>
-                  <option value="Overcrowding">Overcrowding</option>
-                  <option value="Inaccurate information">Inaccurate information</option>
-                  <option value="Other">Other</option>
+                  <option value="inactive">Inactive campsite</option>
+                  <option value="overcrowding">Overcrowding</option>
+                  <option value="inaccurate_info">Inaccurate information</option>
+                  <option value="other">Other</option>
                 </select>
               </div>
               <div className="fld"><span className="lbl">What happened? *</span>
                 <textarea className="inp" placeholder="Describe what you found, with dates if possible." value={report.text} onChange={(e) => setReport({ ...report, text: e.target.value })}></textarea>
               </div>
               <div className="fld"><span className="lbl">Evidence (optional)</span>
-                <div className="up"><b>Attach a photo or document</b><span className="mut">PNG, JPG or PDF up to 10 MB</span><button className="btn s" onClick={notConnected}>Choose file</button><span className="mut">No file chosen</span></div>
+                <div className="up">
+                  <b>Attach a photo or document</b><span className="mut">PNG, JPG or PDF up to 10 MB</span>
+                  <input ref={siteReportFileInputRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" style={{ display: 'none' }} onChange={(e) => void handleSiteReportFile(e)} />
+                  <button className="btn s" onClick={() => siteReportFileInputRef.current?.click()}>Choose file</button>
+                  <span className="mut">{siteReportFile ? siteReportFile.fileName : 'No file chosen'}</span>
+                </div>
               </div>
               <div className="row" style={{ justifyContent: 'flex-end' }}>
-                <button className="btn" onClick={() => setReport({ ...report, open: false })}>Cancel</button>
-                <button className="btn p" onClick={notConnected}>Submit report</button>
+                <button className="btn" onClick={() => { setReport({ ...report, open: false }); setSiteReportFile(null) }}>Cancel</button>
+                <button className="btn p" disabled={siteReportBusy || !report.cat || !report.text.trim()} onClick={() => void handleSiteReport()}>Submit report</button>
               </div>
             </div>
           </div>

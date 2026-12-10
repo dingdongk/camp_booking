@@ -56,8 +56,10 @@ export async function cancelMyBooking(id: string): Promise<{ ok: boolean }> {
   })
 }
 
-export async function getBooking(_id: string): Promise<BookingView> {
-  throw new Error('Not connected to a real backend yet.')
+export async function confirmArrival(id: string): Promise<{ ok: boolean }> {
+  return api(`/me/bookings/${id}/arrive`, {
+    method: 'POST',
+  })
 }
 
 export async function getBookingDetail(

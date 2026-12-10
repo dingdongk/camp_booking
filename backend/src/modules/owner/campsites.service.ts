@@ -314,10 +314,11 @@ export async function getCampsiteView(ownerId: string, id: string, month: string
     pool.query<{
       id: string; booking_id: string; campsite_id: string; author_id: string; rating: number
       cleanliness: number; infrastructure: number; date: string; status: string; is_flagged: boolean
-      body: string; author: string
+      body: string; author: string; owner_reply_text: string | null; flag_count: number
     }>(
       `select r.id, r.booking_id, r.campsite_id, r.author_id, r.rating, r.cleanliness, r.infrastructure,
-              r.created_at::date::text as date, r.status, r.is_flagged, r.body, p.full_name as author
+              r.created_at::date::text as date, r.status, r.is_flagged, r.body, p.full_name as author,
+              r.owner_reply_text, r.flag_count
          from reviews r
          join profiles p on p.id = r.author_id
         where r.campsite_id = $1 and r.status = 'visible'
@@ -391,9 +392,40 @@ export async function getCampsiteView(ownerId: string, id: string, month: string
       flagged: r.is_flagged,
       text: r.body,
       author: r.author,
+      ownerReply: r.owner_reply_text,
+      flagCount: r.flag_count,
     })),
     similar: [] as never[],
     calendar,
+  }
+}
+
+export async function replyToReview(ownerId: string, campsiteId: string, reviewId: string, text: string) {
+  const result = await pool.query(
+    `update reviews set owner_reply_text = $1
+      where id = $2 and campsite_id = $3
+        and campsite_id in (select id from campsites where owner_id = $4)`,
+    [text, reviewId, campsiteId, ownerId],
+  )
+  if (result.rowCount === 0) throw httpError(404, 'not_found', 'Review not found.')
+}
+
+export async function flagReview(ownerId: string, campsiteId: string, reviewId: string, reason: string) {
+  const result = await pool.query(
+    `update reviews set is_flagged = true, flag_reason = $1, flag_count = flag_count + 1
+      where id = $2 and campsite_id = $3 and is_flagged = false and flag_count < 2
+        and campsite_id in (select id from campsites where owner_id = $4)`,
+    [reason, reviewId, campsiteId, ownerId],
+  )
+  if (result.rowCount === 0) {
+    const { rows } = await pool.query<{ is_flagged: boolean; flag_count: number }>(
+      `select is_flagged, flag_count from reviews where id = $1 and campsite_id = $2`,
+      [reviewId, campsiteId],
+    )
+    const r = rows[0]
+    if (!r) throw httpError(404, 'not_found', 'Review not found.')
+    if (r.is_flagged) throw httpError(409, 'report_pending', 'This review already has a report pending.')
+    throw httpError(409, 'report_limit_reached', 'You have reached the report limit for this review.')
   }
 }
 

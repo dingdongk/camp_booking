@@ -48,3 +48,17 @@ export async function auth(req: Request, _res: Response, next: NextFunction) {
     next(err)
   }
 }
+
+export async function optionalProfile(req: Request): Promise<Profile | null> {
+  const token = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1]
+  if (!token || !jwks) return null
+
+  try {
+    const { payload } = await jwtVerify(token, jwks)
+    if (!payload.sub) return null
+    const profile = await loadProfile(payload.sub)
+    return profile && profile.status === 'active' ? profile : null
+  } catch {
+    return null
+  }
+}

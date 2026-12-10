@@ -3,7 +3,7 @@ import { auth } from '../../middleware/auth.js'
 import { requireRole } from '../../middleware/requireRole.js'
 import { validate } from '../../middleware/validate.js'
 import { bookingIdParams, createBookingBody } from './bookings.schemas.js'
-import { cancelMyBooking, createMyBooking, getMyBookingDetail, listMyBookings } from './bookings.service.js'
+import { cancelMyBooking, confirmArrival, createMyBooking, getMyBookingDetail, listMyBookings } from './bookings.service.js'
 
 export const camperBookingsRouter = Router()
 
@@ -24,5 +24,10 @@ camperBookingsRouter.get('/:id', validate({ params: bookingIdParams }), async (r
 
 camperBookingsRouter.post('/:id/cancel', validate({ params: bookingIdParams }), async (req, res) => {
   await cancelMyBooking(req.user!.id, req.params.id as string)
+  res.json({ ok: true })
+})
+
+camperBookingsRouter.post('/:id/arrive', validate({ params: bookingIdParams }), async (req, res) => {
+  await confirmArrival(req.user!.id, req.params.id as string)
   res.json({ ok: true })
 })

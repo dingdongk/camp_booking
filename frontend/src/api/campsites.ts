@@ -76,11 +76,25 @@ export async function getCampsiteDetail(
 ): Promise<{
   site: CampsiteSummary
   owner: { name: string; joined: string; siteCount: number }
-  reviews: (Review & { author: string })[]
+  reviews: (Review & { author: string; ownerReply: string | null; flagCount?: number })[]
   similar: CampsiteSummary[]
   calendar: CalendarDay[]
 }> {
   return api(`/campsites/${id}?month=${month}`)
+}
+
+export async function getOwnerCampsiteView(
+  id: string,
+  month: string,
+  _p: SearchParams = DEFAULT_SEARCH,
+): Promise<{
+  site: CampsiteSummary
+  owner: { name: string; joined: string; siteCount: number }
+  reviews: (Review & { author: string; ownerReply: string | null; flagCount: number })[]
+  similar: CampsiteSummary[]
+  calendar: CalendarDay[]
+}> {
+  return api(`/owner/campsites/${id}/view?month=${month}`)
 }
 
 export async function getMapPoints(): Promise<MapPoint[]> {

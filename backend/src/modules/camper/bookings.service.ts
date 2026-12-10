@@ -69,10 +69,10 @@ const SELECT = `
     left join campsite_rating_stats r on r.campsite_id = c.id
 `
 
-function camperActions(status: BookingStatus) {
+function camperActions(status: BookingStatus, checkIn: string) {
   return {
     cancel: status === 'pending' || status === 'confirmed',
-    arrive: false,
+    arrive: status === 'confirmed' && vnToday() >= checkIn,
     checkout: false,
     review: status === 'completed',
     rebook: false,
@@ -122,7 +122,7 @@ function toCamperBookingView(r: CamperBookingRow) {
     },
     nights: nightsBetween(r.check_in, r.check_out),
     total: r.total_price_vnd,
-    actions: camperActions(r.status),
+    actions: camperActions(r.status, r.check_in),
   }
 }
 
@@ -416,6 +416,49 @@ export async function cancelMyBooking(
         booking.guests,
       )
     }
+
+    return { ok: true }
+  })
+}
+
+export async function confirmArrival(camperId: string, bookingId: string) {
+  return asUser(camperId, async (client) => {
+    const result = await client.query<{
+      id: string
+      camper_id: string
+      owner_id: string
+      check_in: string
+      status: BookingStatus
+    }>(
+      `select b.id, b.camper_id, c.owner_id, b.check_in::text as check_in, b.status
+         from bookings b
+         join campsites c on c.id = b.campsite_id
+        where b.id = $1 and b.camper_id = $2
+        for update of b`,
+      [bookingId, camperId],
+    )
+
+    const booking = result.rows[0]
+
+    if (!booking) {
+      throw httpError(404, 'not_found', 'Booking not found.')
+    }
+
+    assertStatusChange(
+      {
+        status: booking.status,
+        camperId: booking.camper_id,
+        ownerId: booking.owner_id,
+        checkIn: booking.check_in,
+      },
+      'arrived',
+      { id: camperId, role: 'camper' },
+    )
+
+    await client.query(
+      `update bookings set status = 'arrived', arrived_at = now() where id = $1`,
+      [bookingId],
+    )
 
     return { ok: true }
   })

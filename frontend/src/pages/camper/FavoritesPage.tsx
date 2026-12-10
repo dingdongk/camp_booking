@@ -1,5 +1,5 @@
-import { useLoaderData, useNavigate } from 'react-router-dom'
-import { listFavorites } from '../../api/community'
+import { useLoaderData, useNavigate, useRevalidator } from 'react-router-dom'
+import { listFavorites, removeFavorite } from '../../api/community'
 import { VerBadge } from '../../components/ui/Badges'
 import { useFeedback } from '../../components/ui/Feedback'
 import { vnd } from '../../utils/format'
@@ -11,7 +11,18 @@ export async function loader() {
 export default function FavoritesPage() {
   const { favorites } = useLoaderData<typeof loader>()
   const navigate = useNavigate()
-  const { notConnected } = useFeedback()
+  const { toast } = useFeedback()
+  const revalidator = useRevalidator()
+
+  async function handleRemove(id: string) {
+    try {
+      await removeFavorite(id)
+      toast('Removed from favorites')
+      revalidator.revalidate()
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not remove this favorite.')
+    }
+  }
 
   return (
     <div className="wrap">
@@ -25,7 +36,7 @@ export default function FavoritesPage() {
             <div key={c.id} className="sc">
               <div className="ph" style={{ background: c.hue }}>
                 <div className="tl"><VerBadge ver={c.ver} /></div>
-                <div className="tr"><button className="fav on" onClick={notConnected} aria-label="Remove from favorites">♥</button></div>
+                <div className="tr"><button className="fav on" onClick={() => void handleRemove(c.id)} aria-label="Remove from favorites">♥</button></div>
                 <span className="pl">{c.prov}</span>
               </div>
               <div className="bd">
@@ -34,7 +45,7 @@ export default function FavoritesPage() {
                 <div className="pr"><b>{vnd(c.price)}</b><span className="mut">/ night</span></div>
                 <div className="row" style={{ gap: 8 }}>
                   <button className="btn s" style={{ flex: 1 }} onClick={() => navigate(`/campsites/${c.id}`)}>Details</button>
-                  <button className="btn s" onClick={notConnected}>Remove</button>
+                  <button className="btn s" onClick={() => void handleRemove(c.id)}>Remove</button>
                 </div>
               </div>
             </div>
