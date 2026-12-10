@@ -635,6 +635,7 @@ export const openApiDocument = {
         tags: ['Favorites'],
         summary: 'List favorited campsite IDs',
         description: 'Returns an empty array when not signed in as a camper - no error is raised.',
+        security: [{ bearerAuth: [] }, {}],
         responses: {
           '200': { description: 'Campsite IDs', content: { 'application/json': { schema: { type: 'array', items: { type: 'string', format: 'uuid' } } } } },
         },
@@ -645,6 +646,7 @@ export const openApiDocument = {
         tags: ['Favorites'],
         summary: 'List favorited campsites',
         description: 'Returns an empty array when not signed in as a camper - no error is raised.',
+        security: [{ bearerAuth: [] }, {}],
         responses: {
           '200': { description: 'Favorited campsites', content: { 'application/json': { schema: { type: 'array', items: { $ref: '#/components/schemas/CampsiteSummary' } } } } },
         },
