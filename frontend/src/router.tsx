@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import { createBrowserRouter, type LoaderFunction, type RouteObject } from 'react-router-dom'
+import type { LoaderFunction, RouteObject } from 'react-router-dom'
 import { blockOwnerFromPublic, ownerCampsiteEditRedirect, requireRole } from './auth/guard'
 import AppShell from './layouts/AppShell'
 import CamperLayout from './layouts/CamperLayout'
@@ -15,7 +15,6 @@ import * as Login from './pages/public/LoginPage'
 import * as Register from './pages/public/RegisterPage'
 import * as ForgotPassword from './pages/public/ForgotPasswordPage'
 import * as Booking from './pages/camper/BookingPage'
-import * as BookingConfirmation from './pages/camper/BookingConfirmationPage'
 import * as CamperDashboard from './pages/camper/DashboardPage'
 import * as MyBookings from './pages/camper/MyBookingsPage'
 import * as CamperBookingDetail from './pages/camper/BookingDetailPage'
@@ -46,7 +45,7 @@ type PageModule = { default: ComponentType; loader?: LoaderFunction }
 const page = (path: string | undefined, mod: PageModule): RouteObject =>
   path === undefined ? { index: true, Component: mod.default, loader: mod.loader } : { path, Component: mod.default, loader: mod.loader }
 
-export const router = createBrowserRouter([
+export const routes: RouteObject[] = [
   {
     Component: AppShell,
     children: [
@@ -69,7 +68,6 @@ export const router = createBrowserRouter([
         loader: requireRole('camper'),
         children: [
           page('campsites/:id/book', Booking),
-          page('bookings/:id/confirmation', BookingConfirmation),
           page('me', CamperDashboard),
           page('me/bookings', MyBookings),
           page('me/bookings/:id', CamperBookingDetail),
@@ -89,7 +87,7 @@ export const router = createBrowserRouter([
           page('campsites/new', CampsiteForm),
           { path: 'campsites/edit', loader: ownerCampsiteEditRedirect },
           page('campsites/:id/edit', CampsiteForm),
-          page('campsites/:id/view', CampsiteDetail),
+          { path: 'campsites/:id/view', Component: CampsiteDetail.default, loader: CampsiteDetail.ownerLoader },
           page('availability', Availability),
           page('bookings', OwnerBookings),
           page('bookings/:id', OwnerBookingDetail),
@@ -114,4 +112,4 @@ export const router = createBrowserRouter([
       },
     ],
   },
-])
+]

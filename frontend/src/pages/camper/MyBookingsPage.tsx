@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLoaderData, useNavigate, useRevalidator } from 'react-router-dom'
-import { cancelMyBooking, listMyBookings } from '../../api/bookings'
+import { cancelMyBooking, confirmArrival, listMyBookings } from '../../api/bookings'
 import { ReviewDialog } from '../../components/booking/ReviewDialog'
 import { BookingBadge } from '../../components/ui/Badges'
 import { useFeedback } from '../../components/ui/Feedback'
@@ -43,7 +43,17 @@ export default function MyBookingsPage() {
       toast(err instanceof Error ? err.message : 'Could not cancel this booking.')
     }
   }
-  
+
+  async function handleArrive(id: string) {
+    try {
+      await confirmArrival(id)
+      toast('Arrival confirmed.')
+      revalidator.revalidate()
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not confirm arrival.')
+    }
+  }
+
   return (
     <div className="wrap">
       <div className="sec">
@@ -86,7 +96,7 @@ export default function MyBookingsPage() {
                     Cancel booking
                   </button>
                 )}
-                {b.actions.arrive && <button className="btn p s w" onClick={notConnected}>Confirm arrival</button>}
+                {b.actions.arrive && <button className="btn p s w" onClick={() => void handleArrive(b.id)}>Confirm arrival</button>}
                 {b.actions.checkout && <button className="btn p s w" onClick={notConnected}>Confirm check-out</button>}
                 {b.actions.review && <button className="btn a s w" onClick={() => setReviewing(b)}>Write a review</button>}
                 {b.actions.rebook && <button className="btn s w" onClick={() => navigate(`/campsites/${b.siteId}`)}>Book again</button>}
@@ -97,7 +107,15 @@ export default function MyBookingsPage() {
       ) : (
         <div className="card empty"><span className="ic">⛺</span><h3>Nothing in this tab</h3><p className="mut">No bookings with this status yet.</p><button className="btn p" onClick={() => navigate('/search')}>Find a campsite</button></div>
       )}
-      {reviewing && <ReviewDialog site={reviewing.site.name} dates={`${fmtDate(reviewing.from)} → ${fmtDate(reviewing.to)}`} onClose={() => setReviewing(null)} />}
+      {reviewing && (
+        <ReviewDialog
+          site={reviewing.site.name}
+          dates={`${fmtDate(reviewing.from)} → ${fmtDate(reviewing.to)}`}
+          bookingId={reviewing.id}
+          onClose={() => setReviewing(null)}
+          onSaved={() => { toast('Review published.'); revalidator.revalidate() }}
+        />
+      )}
     </div>
   )
 }

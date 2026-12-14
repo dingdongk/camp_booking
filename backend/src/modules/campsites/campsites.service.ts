@@ -4,7 +4,7 @@ import { httpError } from '../../utils/errors.js'
 
 const PHOTO_BUCKET = 'campsite-photos'
 
-type PublicCampsiteRow = {
+export type PublicCampsiteRow = {
   id: string
   name: string
   province: string
@@ -46,7 +46,7 @@ function photoUrl(path: string | null): string[] {
   return path ? [storage.publicUrl(PHOTO_BUCKET, path)] : []
 }
 
-function toSummary(c: PublicCampsiteRow) {
+export function toSummary(c: PublicCampsiteRow) {
   return {
     id: c.id,
     name: c.name,
@@ -82,7 +82,7 @@ function toSummary(c: PublicCampsiteRow) {
   }
 }
 
-const publicCampsiteSelect = `
+export const publicCampsiteSelect = `
   select pc.*,
          c.created_at,
          case
@@ -452,11 +452,12 @@ export async function getCampsiteDetail(id: string, month: string) {
       date: string
       body: string
       author: string
+      owner_reply_text: string | null
     }>(
       `select r.id, r.booking_id, r.campsite_id, r.author_id,
               r.rating, r.cleanliness, r.infrastructure,
               r.created_at::date::text as date,
-              r.body, p.full_name as author
+              r.body, p.full_name as author, r.owner_reply_text
          from reviews r
          join profiles p on p.id = r.author_id
         where r.campsite_id = $1 and r.status = 'visible'
@@ -513,6 +514,7 @@ export async function getCampsiteDetail(id: string, month: string) {
       flagged: false,
       text: r.body,
       author: r.author,
+      ownerReply: r.owner_reply_text,
     })),
     similar: similarRows.rows.map(toSummary),
     calendar,
