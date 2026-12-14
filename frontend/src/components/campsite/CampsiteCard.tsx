@@ -1,21 +1,44 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { addFavorite, removeFavorite } from '../../api/community'
+import { getAccessToken } from '../../auth/session'
 import type { CampsiteSummary } from '../../types/models'
 import { vnd } from '../../utils/format'
 import { useFeedback } from '../ui/Feedback'
 import { VerBadge } from '../ui/Badges'
 
-export function FavButton({ initial = false }: { initial?: boolean }) {
+export function FavButton({ campsiteId, initial = false }: { campsiteId: string; initial?: boolean }) {
   const [on, setOn] = useState(initial)
+  const [busy, setBusy] = useState(false)
   const { toast } = useFeedback()
+  const navigate = useNavigate()
+
+  async function handleClick() {
+    if (!getAccessToken()) {
+      navigate(`/login?next=${encodeURIComponent(window.location.pathname)}`)
+      return
+    }
+    if (busy) return
+    setBusy(true)
+    const next = !on
+    try {
+      if (next) await addFavorite(campsiteId)
+      else await removeFavorite(campsiteId)
+      setOn(next)
+      toast(next ? 'Saved to favorites' : 'Removed from favorites')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not update favorites.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <button
       className={on ? 'fav on' : 'fav'}
       aria-label="Save to favorites"
-      onClick={() => {
-        setOn(!on)
-        toast(on ? 'Removed from favorites' : 'Saved to favorites')
-      }}
+      disabled={busy}
+      onClick={() => void handleClick()}
     >
       ♥
     </button>
@@ -37,7 +60,7 @@ export function CampsiteCard({ site: c, fav = false, variant = 'full', photoHeig
     <div className="sc">
       <div className="ph" style={{ background: c.hue, height: photoHeight }}>
         <div className="tl"><VerBadge ver={c.ver} /></div>
-        <div className="tr"><FavButton initial={fav} /></div>
+        <div className="tr"><FavButton campsiteId={c.id} initial={fav} /></div>
         <span className="pl">{c.prov}</span>
       </div>
       <div className="bd">

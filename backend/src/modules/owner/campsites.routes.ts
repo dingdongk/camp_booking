@@ -2,16 +2,18 @@ import { Router } from 'express'
 import { auth } from '../../middleware/auth.js'
 import { requireRole } from '../../middleware/requireRole.js'
 import { validate } from '../../middleware/validate.js'
-import { campsiteBody, campsiteDayParams, campsiteIdParams, campsiteViewQuery, daySettingsBody, setActiveBody } from './campsites.schemas.js'
+import { campsiteBody, campsiteDayParams, campsiteIdParams, campsiteReviewParams, campsiteViewQuery, daySettingsBody, ownerFlagBody, ownerReplyBody, setActiveBody } from './campsites.schemas.js'
 import {
   confirmAllActive,
   createCampsite,
   deleteCampsite,
+  flagReview,
   getCalendar,
   getCampsite,
   getCampsiteView,
   getOptions,
   listCampsites,
+  replyToReview,
   setActive,
   setDaySettings,
   updateCampsite,
@@ -67,5 +69,15 @@ campsitesRouter.put('/:id', validate({ params: campsiteIdParams, body: campsiteB
 
 campsitesRouter.delete('/:id', validate({ params: campsiteIdParams }), async (req, res) => {
   await deleteCampsite(req.user!.id, req.params.id as string)
+  res.json({ ok: true })
+})
+
+campsitesRouter.patch('/:id/reviews/:reviewId/reply', validate({ params: campsiteReviewParams, body: ownerReplyBody }), async (req, res) => {
+  await replyToReview(req.user!.id, req.params.id as string, req.params.reviewId as string, req.body.text)
+  res.json({ ok: true })
+})
+
+campsitesRouter.patch('/:id/reviews/:reviewId/flag', validate({ params: campsiteReviewParams, body: ownerFlagBody }), async (req, res) => {
+  await flagReview(req.user!.id, req.params.id as string, req.params.reviewId as string, req.body.reason)
   res.json({ ok: true })
 })

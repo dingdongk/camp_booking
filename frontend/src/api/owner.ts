@@ -202,6 +202,14 @@ export async function submitVerification(campsiteId: string, documents: Verifica
   await api(`/owner/campsites/${campsiteId}/verification`, { method: 'POST', body: JSON.stringify({ documents, note }) })
 }
 
+export async function replyToReview(campsiteId: string, reviewId: string, text: string): Promise<void> {
+  await api(`/owner/campsites/${campsiteId}/reviews/${reviewId}/reply`, { method: 'PATCH', body: JSON.stringify({ text }) })
+}
+
+export async function flagReview(campsiteId: string, reviewId: string, reason: string): Promise<void> {
+  await api(`/owner/campsites/${campsiteId}/reviews/${reviewId}/flag`, { method: 'PATCH', body: JSON.stringify({ reason }) })
+}
+
 export async function getOwnerSiteCount(): Promise<number> {
   const { sites } = await listOwnerCampsites()
   return sites.length
