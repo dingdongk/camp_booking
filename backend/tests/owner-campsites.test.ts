@@ -78,7 +78,7 @@ describe.skipIf(!ready)('GET /api/v1/owner/campsites/options', () => {
   test('returns provinces, categories and amenities split by kind', async () => {
     const res = await request(app).get('/api/v1/owner/campsites/options').set('Authorization', `Bearer ${tokenA}`)
     expect(res.status).toBe(200)
-    expect(res.body.provinces).toContain('Lam Dong (Da Lat)')
+    expect(res.body.provinces).toContain('Lam Dong (Lam Dong, Binh Thuan, Dak Nong)')
     expect(res.body.categories).toEqual(expect.arrayContaining([{ value: 'forest_mountain', label: 'Forest & mountain' }]))
     expect(res.body.amenities.facility.length).toBeGreaterThan(0)
     expect(res.body.amenities.accessibility.length).toBeGreaterThan(0)

@@ -63,7 +63,42 @@ async function cleanupUploaded(paths: string[]): Promise<void> {
 
 // The `province` column is free text (see migration comment); there is no provinces table yet,
 // so the options the owner form offers are hardcoded here, matching the project's reference list.
-const PROVINCES = ['Lam Dong (Da Lat)', 'Ba Vi (Ha Noi)', 'Ninh Binh', 'Ha Giang', 'Quang Ninh', 'Da Nang', 'Vung Tau', 'Binh Thuan']
+const PROVINCES = [
+  'Tuyen Quang (Tuyen Quang, Ha Giang)',
+  'Lao Cai (Lao Cai, Yen Bai)',
+  'Thai Nguyen (Thai Nguyen, Bac Kan)',
+  'Phu Tho (Phu Tho, Vinh Phuc, Hoa Binh)',
+  'Bac Ninh (Bac Ninh, Bac Giang)',
+  'Hung Yen (Hung Yen, Thai Binh)',
+  'Hai Phong City (Hai Phong City, Hai Duong)',
+  'Ninh Binh (Ninh Binh, Nam Dinh, Ha Nam)',
+  'Quang Tri (Quang Binh, Quang Tri)',
+  'Da Nang City (Da Nang City, Quang Nam)',
+  'Quang Ngai (Quang Ngai, Kon Tum)',
+  'Gia Lai (Gia Lai, Binh Dinh)',
+  'Khanh Hoa (Khanh Hoa, Ninh Thuan)',
+  'Lam Dong (Lam Dong, Binh Thuan, Dak Nong)',
+  'Ho Chi Minh City (Ho Chi Minh City, Binh Duong, Ba Ria Vung Tau)',
+  'Dong Nai (Dong Nai, Binh Phuoc)',
+  'Can Tho City (Can Tho City, Soc Trang, Hau Giang)',
+  'Vinh Long (Vinh Long, Ben Tre, Tra Vinh)',
+  'Dong Thap (Dong Thap, Tien Giang)',
+  'Ca Mau (Ca Mau, Bac Lieu)',
+  'An Giang (An Giang, Kien Giang)',
+  'Dak Lak (Dak Lak, Phu Yen)',
+  'Tay Ninh (Tay Ninh, Long An)',
+  'Ha Noi',
+  'Cao Bang',
+  'Lang Son',
+  'Lai Chau',
+  'Dien Bien',
+  'Son La',
+  'Quang Ninh',
+  'Thanh Hoa',
+  'Nghe An',
+  'Ha Tinh',
+  'Hue',
+]
 
 const CATEGORY_LABELS: Record<(typeof CATEGORIES)[number], string> = {
   forest_mountain: 'Forest & mountain',
