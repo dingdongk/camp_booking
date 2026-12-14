@@ -25,51 +25,35 @@ export const DEFAULT_SEARCH: SearchParams = {
   guests: 4,
 }
 
-const BLANK_SITE: CampsiteSummary = {
-  id: '',
-  name: '',
-  prov: '',
-  addr: '',
-  ownerId: '',
-  owner: '',
-  price: 0,
-  cap: 0,
-  rating: 0,
-  nrev: 0,
-  clean: 0,
-  infra: 0,
-  ver: 'none',
-  listing: 'draft',
-  active: false,
-  cat: '',
-  area: '',
-  hue: '#2F5D3A',
-  photos: [],
-  since: '',
-  desc: '',
-  fac: [],
-  srv: [],
-  acc: [],
-  lat: 0,
-  lng: 0,
-  district: '',
-  zoom: 12,
-  near: [],
-  stay: [],
-  placesLeft: 0,
-}
-
 export async function getFilterOptions(): Promise<{
   provinces: string[]
   facilities: string[]
   accessibility: string[]
   categories: string[]
 }> {
-  return { provinces: [], facilities: [], accessibility: [], categories: [] }
+  return api('/campsites/options')
 }
 
-export async function listCampsites(_p: SearchParams = DEFAULT_SEARCH): Promise<CampsiteSummary[]> {
-  return []
+export async function listCampsites(p: SearchParams = DEFAULT_SEARCH): Promise<CampsiteSummary[]> {
+  const params = new URLSearchParams()
+
+  params.set('from', p.from)
+  params.set('to', p.to)
+  params.set('guests', String(p.guests))
+
+  if (p.province) params.set('province', p.province)
+  if (p.keyword) params.set('keyword', p.keyword)
+  if (p.minPrice !== undefined) params.set('minPrice', String(p.minPrice))
+  if (p.maxPrice !== undefined) params.set('maxPrice', String(p.maxPrice))
+  if (p.minRating !== undefined) params.set('minRating', String(p.minRating))
+  if (p.minCapacity !== undefined) params.set('minCapacity', String(p.minCapacity))
+  if (p.category) params.set('category', p.category)
+  if (p.verification) params.set('verification', p.verification)
+  if (p.facilities?.length) params.set('facilities', p.facilities.join(','))
+  if (p.accessibility?.length) params.set('accessibility', p.accessibility.join(','))
+  if (p.sort) params.set('sort', p.sort)
+
+  return api(`/campsites?${params.toString()}`)
 }
 
 export async function getHome(): Promise<{
@@ -80,12 +64,14 @@ export async function getHome(): Promise<{
   siteCount: number
   provCount: number
 }> {
-  return { featured: [], recommended: [], destinations: [], testimonials: [], siteCount: 0, provCount: 0 }
+  return api('/campsites/home')
 }
 
+// Owner-only self-preview (see .claude/todolist/campsite-owner-view.md): backed by
+// GET /owner/campsites/:id/view, not a public detail endpoint. `similar` is always empty here.
 export async function getCampsiteDetail(
-  _id: string,
-  _month: string,
+  id: string,
+  month: string,
   _p: SearchParams = DEFAULT_SEARCH,
 ): Promise<{
   site: CampsiteSummary
@@ -94,7 +80,7 @@ export async function getCampsiteDetail(
   similar: CampsiteSummary[]
   calendar: CalendarDay[]
 }> {
-  return { site: BLANK_SITE, owner: { name: '', joined: '', siteCount: 0 }, reviews: [], similar: [], calendar: [] }
+  return api(`/campsites/${id}?month=${month}`)
 }
 
 export async function getOwnerCampsiteView(

@@ -1,32 +1,12 @@
+// Mock implementation. Backend team: replace with api<T>('/bookings'), api<T>('/me/bookings') ... from ./client.
+// No backend yet (see remove-all-mocks-master-plan.md): name, parameters and return type are the
+// contract the real CAM-01/WP09 API must match - only the body changed, from fake records to an
+// empty/zero result, so the frontend never shows fabricated data meanwhile.
 import type { BookingView, CampsiteSummary, TimelineStep } from '../types/models'
 import { DEFAULT_SEARCH } from './campsites'
+import { api } from './client'
 import { getCampsiteDetail } from './campsites'
 import { getCamperProfile } from './profile'
-
-const BLANK_BOOKING: BookingView = {
-  id: '',
-  ref: '',
-  siteId: '',
-  camperId: '',
-  from: '',
-  to: '',
-  guests: 0,
-  status: 'pending',
-  created: '',
-  arrival: '',
-  gear: '',
-  note: '',
-  arrived: false,
-  checkedIn: false,
-  checkedOut: false,
-  reviewed: false,
-  site: { id: '', name: '', addr: '', prov: '', hue: '#2F5D3A', ver: 'none', owner: '', price: 0, cap: 0, rating: 0 },
-  ownerPhone: '',
-  camper: { id: '', name: '', phone: '', email: '', completedStays: 0 },
-  nights: 0,
-  total: 0,
-  actions: { cancel: false, arrive: false, checkout: false, review: false, rebook: false, checkin: false, complete: false },
-}
 
 export async function getBookingDraft(
   siteId: string,
@@ -52,7 +32,7 @@ export async function getBookingDraft(
   }
 }
 
-export async function createMyBooking(_input: {
+export async function createMyBooking(input: {
   campsiteId: string
   checkIn: string
   checkOut: string
@@ -64,25 +44,32 @@ export async function createMyBooking(_input: {
   gear: string
   note?: string
 }): Promise<BookingView> {
-  return BLANK_BOOKING
+  return api<BookingView>('/me/bookings', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
 }
 
-export async function cancelMyBooking(_id: string): Promise<{ ok: boolean }> {
-  return { ok: true }
+export async function cancelMyBooking(id: string): Promise<{ ok: boolean }> {
+  return api(`/me/bookings/${id}/cancel`, {
+    method: 'POST',
+  })
 }
 
-export async function confirmArrival(_id: string): Promise<{ ok: boolean }> {
-  return { ok: true }
+export async function confirmArrival(id: string): Promise<{ ok: boolean }> {
+  return api(`/me/bookings/${id}/arrive`, {
+    method: 'POST',
+  })
 }
 
 export async function getBookingDetail(
-  _id: string,
+  id: string,
 ): Promise<{ booking: BookingView; timeline: TimelineStep[]; placesLeft: number }> {
-  return { booking: BLANK_BOOKING, timeline: [], placesLeft: 0 }
+  return api(`/me/bookings/${id}`)
 }
 
 export async function listMyBookings(): Promise<BookingView[]> {
-  return []
+  return api('/me/bookings')
 }
 
 export async function getCamperDashboard() {
