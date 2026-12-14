@@ -1,125 +1,270 @@
-import { useState } from 'react'
-import { useLoaderData } from 'react-router-dom'
-import { listUsers } from '../../api/admin'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useLoaderData, useRevalidator, useSearchParams, type LoaderFunctionArgs } from 'react-router-dom'
+import {
+  createAdminUser, deleteAdminUser, editAdminUser, getAdminUser, listUsers,
+  type AdminUser, type AdminUserFields, type AdminUserFilters,
+} from '../../api/admin'
+import { requireRole } from '../../auth/guard'
+import { getCurrentUser } from '../../auth/session'
 import { useFeedback } from '../../components/ui/Feedback'
-import type { UserRole } from '../../types/models'
 import { ROLE_LABEL } from '../../utils/labels'
-import { initials } from '../../utils/format'
+import { fmtDate, initials } from '../../utils/format'
 
-export async function loader() {
-  return { users: await listUsers() }
+const ROLES = ['camper', 'owner', 'admin'] as const
+const STATUSES = ['active', 'suspended'] as const
+const EMPTY_FIELDS: AdminUserFields = { name: '', email: '', phone: '', role: 'camper', status: 'active' }
+
+export async function loader(args: LoaderFunctionArgs) {
+  await requireRole('admin')(args)
+  const params = new URL(args.request.url).searchParams
+  const page = Number(params.get('page') || 1)
+  const filters: AdminUserFilters = {
+    q: params.get('q')?.trim().slice(0, 160),
+    role: ROLES.find((role) => role === params.get('role')),
+    status: STATUSES.find((status) => status === params.get('status')),
+    page: Number.isInteger(page) && page >= 1 && page <= 100_000 ? page : 1,
+  }
+  const [result, current] = await Promise.all([listUsers(filters), getCurrentUser()])
+  return { ...result, filters, currentId: current?.id }
 }
 
-type UserRow = Awaited<ReturnType<typeof listUsers>>[number]
-const EMPTY_FORM: { name: string; email: string; role: UserRole; st: string; phone: string } =
-  { name: '', email: '', role: 'camper', st: 'Active', phone: '' }
+function StatusBadge({ status }: { status: AdminUser['status'] }) {
+  return <span className={status === 'active' ? 'bg ok' : 'bg er'}>{status === 'active' ? 'Active' : 'Suspended'}</span>
+}
+
+type Panel =
+  | { kind: 'view'; user: AdminUser }
+  | { kind: 'create' }
+  | { kind: 'edit'; user: AdminUser }
+
+function UserForm({ user, self, busy, onCancel, onSave }: {
+  user?: AdminUser
+  self: boolean
+  busy: boolean
+  onCancel: () => void
+  onSave: (fields: AdminUserFields, password: string) => void
+}) {
+  const [fields, setFields] = useState<AdminUserFields>(user ?? EMPTY_FIELDS)
+  const [password, setPassword] = useState('')
+  const set = <K extends keyof AdminUserFields>(key: K, value: AdminUserFields[K]) => setFields((prev) => ({ ...prev, [key]: value }))
+
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    onSave({
+      name: fields.name.trim(), email: fields.email.trim().toLowerCase(), phone: fields.phone.trim(),
+      role: fields.role, status: fields.status,
+    }, password)
+  }
+
+  return (
+    <form className="col" style={{ gap: 14 }} onSubmit={save}>
+      <label className="fld"><span className="lbl">Full name *</span><input className="inp" required maxLength={160} value={fields.name} onChange={(e) => set('name', e.target.value)} /></label>
+      <label className="fld"><span className="lbl">Email *</span><input className="inp" type="email" required maxLength={254} value={fields.email} onChange={(e) => set('email', e.target.value)} /></label>
+      {!user && <label className="fld"><span className="lbl">Initial password *</span><input className="inp" type="password" autoComplete="new-password" required minLength={8} maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} /></label>}
+      <div className="grid g2">
+        <label className="fld"><span className="lbl">Role</span><select className="inp" value={fields.role} disabled={self} onChange={(e) => set('role', e.target.value as AdminUser['role'])}>
+          {ROLES.map((role) => <option key={role} value={role}>{ROLE_LABEL[role]}</option>)}
+        </select></label>
+        <label className="fld"><span className="lbl">Status</span><select className="inp" value={fields.status} disabled={self} onChange={(e) => set('status', e.target.value as AdminUser['status'])}>
+          <option value="active">Active</option><option value="suspended">Suspended</option>
+        </select></label>
+      </div>
+      <label className="fld"><span className="lbl">Phone</span><input className="inp" type="tel" maxLength={40} value={fields.phone} onChange={(e) => set('phone', e.target.value)} /></label>
+      {self && <p className="mut">Your administrator role and status cannot be changed here.</p>}
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
+        <button type="button" className="btn" disabled={busy} onClick={onCancel}>Cancel</button>
+        <button type="submit" className="btn p" disabled={busy}>{busy ? 'Saving…' : user ? 'Save changes' : 'Create user'}</button>
+      </div>
+    </form>
+  )
+}
 
 export default function UsersPage() {
-  const { users } = useLoaderData<typeof loader>()
-  const { notConnected, confirm } = useFeedback()
-  const [f, setF] = useState({ q: '', role: 'all', st: 'all' })
-  const [form, setForm] = useState<{ mode: 'new' | 'edit'; data: typeof EMPTY_FORM } | null>(null)
-  const [viewing, setViewing] = useState<UserRow | null>(null)
-  // Filtering already-loaded rows is display-only; the backend will paginate and filter.
-  const list = users.filter((u) => (!f.q || `${u.name} ${u.email}`.toLowerCase().includes(f.q.toLowerCase()))
-    && (f.role === 'all' || u.role === f.role) && (f.st === 'all' || u.st === f.st))
-  const edit = (u: UserRow) => { setViewing(null); setForm({ mode: 'edit', data: { name: u.name, email: u.email, role: u.role, st: u.st, phone: u.phone } }) }
+  const { users, total, matching, suspended, pageSize, filters, currentId } = useLoaderData<typeof loader>()
+  const [, setParams] = useSearchParams()
+  const revalidator = useRevalidator()
+  const { confirm, toast } = useFeedback()
+  const [panel, setPanel] = useState<Panel | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const dialog = useRef<HTMLDialogElement>(null)
+  const isOpen = panel !== null
+  const totalPages = Math.max(1, Math.ceil(matching / pageSize))
+
+  useEffect(() => {
+    if (isOpen && dialog.current && !dialog.current.open) dialog.current.showModal()
+  }, [isOpen])
+
+  function closePanel() {
+    dialog.current?.close()
+    setPanel(null)
+    setError('')
+  }
+
+  function changeFilters(next: AdminUserFilters) {
+    const params = new URLSearchParams()
+    if (next.q) params.set('q', next.q)
+    if (next.role) params.set('role', next.role)
+    if (next.status) params.set('status', next.status)
+    if (next.page > 1) params.set('page', String(next.page))
+    setParams(params)
+  }
+
+  function submitFilters(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const data = new FormData(event.currentTarget)
+    changeFilters({
+      q: String(data.get('q') ?? '').trim(),
+      role: ROLES.find((role) => role === data.get('role')),
+      status: STATUSES.find((status) => status === data.get('status')),
+      page: 1,
+    })
+  }
+
+  async function run(operation: () => Promise<void>) {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await operation()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not complete this user action.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const openUser = (id: string, kind: 'view' | 'edit') => void run(async () => {
+    setPanel({ kind, user: await getAdminUser(id) })
+  })
+
+  function save(fields: AdminUserFields, password: string) {
+    if (!panel || panel.kind === 'view') return
+    void run(async () => {
+      if (panel.kind === 'create') await createAdminUser({ ...fields, password })
+      else {
+        const user = panel.user
+        const changes = Object.fromEntries(Object.entries(fields).filter(([key, value]) =>
+          value !== user[key as keyof AdminUserFields],
+        )) as Partial<AdminUserFields>
+        if (!Object.keys(changes).length) { closePanel(); return }
+        await editAdminUser(user.id, changes)
+      }
+      closePanel()
+      await revalidator.revalidate()
+      toast(panel.kind === 'create' ? 'User created.' : 'User updated.', 10_000)
+    })
+  }
+
+  function confirmStatus(user: AdminUser) {
+    const suspend = user.status === 'active'
+    confirm({
+      title: suspend ? `Suspend ${user.name}?` : `Activate ${user.name}?`,
+      body: suspend ? 'This account will be blocked from signing in and using VietCamp.' : 'This account can sign in again.',
+      ok: suspend ? 'Suspend' : 'Activate', danger: suspend,
+      onConfirm: () => void run(async () => {
+        await editAdminUser(user.id, { status: suspend ? 'suspended' : 'active' })
+        await revalidator.revalidate()
+        toast(suspend ? 'User suspended.' : 'User activated.', 10_000)
+      }),
+    })
+  }
+
+  function confirmDelete(user: AdminUser) {
+    confirm({
+      title: `Delete ${user.name}?`,
+      body: 'This permanently removes the account. Accounts with platform history can be suspended instead.',
+      ok: 'Delete user', danger: true,
+      onConfirm: () => void run(async () => {
+        await deleteAdminUser(user.id)
+        if (users.length === 1 && filters.page > 1) changeFilters({ ...filters, page: Math.min(totalPages, filters.page - 1) })
+        else await revalidator.revalidate()
+        toast('User deleted.', 10_000)
+      }),
+    })
+  }
 
   return (
     <div className="wrap">
       <div className="sec">
-        <div><h1 style={{ fontSize: 27 }}>User management</h1><p className="mut" style={{ marginTop: 6 }}>{users.length} accounts · {users.filter((u) => u.st === 'Suspended').length} suspended</p></div>
-        <div className="row mla" style={{ marginLeft: 'auto' }}>
-          <div className="fld" style={{ flex: '0 0 210px' }}><input className="inp" type="search" placeholder="Name or email" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} /></div>
-          <div className="fld" style={{ flex: '0 0 150px' }}>
-            <select className="inp" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>
-              <option value="all">All roles</option><option value="camper">Campers</option><option value="owner">Owners</option><option value="admin">Administrators</option>
-            </select>
-          </div>
-          <div className="fld" style={{ flex: '0 0 150px' }}>
-            <select className="inp" value={f.st} onChange={(e) => setF({ ...f, st: e.target.value })}>
-              <option value="all">All statuses</option><option value="Active">Active</option><option value="Suspended">Suspended</option>
-            </select>
-          </div>
-          <button className="btn p" onClick={() => setForm({ mode: 'new', data: EMPTY_FORM })}>Create user</button>
-        </div>
+        <div><h1 style={{ fontSize: 27 }}>User management</h1><p className="mut" style={{ marginTop: 6 }}>{total} accounts · {suspended} suspended</p></div>
+        <button className="btn p" disabled={busy} onClick={() => { setError(''); setPanel({ kind: 'create' }) }}>Create user</button>
       </div>
-      <div className="tw">
-        <table className="tbl">
-          <thead><tr><th>User</th><th>Email</th><th>Role</th><th>Registered</th><th>Activity</th><th>Status</th><th>Actions</th></tr></thead>
-          <tbody>
-            {list.map((u) => (
-              <tr key={u.id}>
-                <td><div className="row" style={{ gap: 9 }}><span className="av" style={{ width: 32, height: 32, fontSize: 11, background: u.color }}>{initials(u.name)}</span><span><b>{u.name}</b><div className="mut">{u.phone}</div></span></div></td>
-                <td>{u.email}</td>
-                <td><span className="bg mu">{ROLE_LABEL[u.role]}</span></td>
-                <td>{u.joined}</td>
-                <td>{u.activity}</td>
-                <td><span className={u.st === 'Active' ? 'bg ok' : 'bg er'}>{u.st}</span></td>
+      <form className="row" key={JSON.stringify(filters)} onSubmit={submitFilters} style={{ marginBottom: 14 }}>
+        <div className="fld" style={{ flex: '0 1 240px' }}><input className="inp" type="search" aria-label="Search users" placeholder="Name, email or phone" name="q" maxLength={160} defaultValue={filters.q} /></div>
+        <div className="fld" style={{ flex: '0 1 160px' }}><select className="inp" aria-label="Role filter" name="role" defaultValue={filters.role ?? ''}>
+          <option value="">All roles</option>{ROLES.map((role) => <option key={role} value={role}>{ROLE_LABEL[role]}</option>)}
+        </select></div>
+        <div className="fld" style={{ flex: '0 1 160px' }}><select className="inp" aria-label="Status filter" name="status" defaultValue={filters.status ?? ''}>
+          <option value="">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option>
+        </select></div>
+        <button className="btn s" type="submit" disabled={busy}>Search</button>
+        <button className="btn g s" type="button" onClick={(e) => { e.currentTarget.form?.reset(); changeFilters({ page: 1 }) }}>Clear filters</button>
+      </form>
+      {!panel && error && <p className="ermsg" role="alert">{error}</p>}
+      {users.length ? (
+        <div className="tw admin-users-table-wrap" role="region" aria-label="User accounts" tabIndex={0}>
+          <table className="tbl admin-users-table">
+            <colgroup>
+              <col className="admin-users-col-name" /><col className="admin-users-col-email" />
+              <col className="admin-users-col-role" /><col className="admin-users-col-registered" />
+              <col className="admin-users-col-seen" /><col className="admin-users-col-status" />
+              <col className="admin-users-col-actions" />
+            </colgroup>
+            <thead><tr>
+              <th scope="col">User</th><th scope="col">Email</th><th scope="col">Role</th>
+              <th scope="col">Registered</th><th scope="col">Last seen</th><th scope="col">Status</th><th scope="col">Actions</th>
+            </tr></thead>
+            <tbody>{users.map((user) => (
+              <tr key={user.id}>
+                <td><div className="admin-users-identity">
+                  <span className="av" aria-hidden="true">{initials(user.name)}</span>
+                  <strong className="admin-users-ellipsis" title={user.name}>{user.name}</strong>
+                </div></td>
+                <td><span className="admin-users-ellipsis" title={user.email}>{user.email}</span></td>
+                <td><span className="bg mu admin-users-badge">{ROLE_LABEL[user.role]}</span></td>
+                <td><time className="admin-users-date" dateTime={user.joined}>{fmtDate(user.joined)}</time></td>
+                <td>{user.lastSeen ? <time className="admin-users-date" dateTime={user.lastSeen} title={fmtDate(user.lastSeen, true)}>{fmtDate(user.lastSeen)}</time> : '—'}</td>
+                <td><StatusBadge status={user.status} /></td>
                 <td><div className="ac">
-                  <button className="btn s" onClick={() => setViewing(u)}>View</button>
-                  <button className="btn s" onClick={() => edit(u)}>Edit</button>
-                  <button className="btn s" onClick={() => confirm(u.st === 'Active'
-                    ? { title: `Suspend ${u.name}?`, body: 'They will not be able to sign in or send booking requests until reactivated.', ok: 'Suspend', danger: true }
-                    : { title: `Activate ${u.name}?`, body: 'The account can sign in again immediately.', ok: 'Activate' })}>{u.st === 'Active' ? 'Suspend' : 'Activate'}</button>
-                  <button className="btn d s" onClick={() => confirm({ title: `Delete ${u.name}?`, body: 'The account is permanently removed. Their bookings and reviews stay in the platform record. This cannot be undone.', ok: 'Delete user', danger: true })}>Delete</button>
+                  <button className="btn s" disabled={busy} onClick={() => openUser(user.id, 'view')}>View</button>
+                  <button className="btn s" disabled={busy} onClick={() => openUser(user.id, 'edit')}>Edit</button>
+                  <button className="btn s" disabled={busy || user.id === currentId} onClick={() => confirmStatus(user)}>{user.status === 'active' ? 'Suspend' : 'Activate'}</button>
+                  <button className="btn d s" disabled={busy || user.id === currentId} onClick={() => confirmDelete(user)}>Delete</button>
                 </div></td>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {list.length === 0 && (
-        <div className="card empty"><span className="ic">👤</span><h3>No user matches these filters</h3><button className="btn" onClick={() => setF({ q: '', role: 'all', st: 'all' })}>Clear filters</button></div>
-      )}
-      <div className="pg">
-        <button disabled>←</button><button className="on">1</button><button onClick={notConnected}>2</button><button onClick={notConnected}>→</button>
-      </div>
-
-      {form && (
-        <div className="ovl"><div className="mod">
-          <div className="sec"><h3>{form.mode === 'edit' ? 'Edit user' : 'Create a user'}</h3><button className="btn g s mla" style={{ marginLeft: 'auto' }} onClick={() => setForm(null)}>Close</button></div>
-          <div className="col" style={{ gap: 14, marginTop: 14 }}>
-            <div className="fld"><span className="lbl">Full name *</span><input className="inp" type="text" value={form.data.name} onChange={(e) => setForm({ ...form, data: { ...form.data, name: e.target.value } })} /></div>
-            <div className="fld"><span className="lbl">Email *</span><input className="inp" type="email" value={form.data.email} onChange={(e) => setForm({ ...form, data: { ...form.data, email: e.target.value } })} /></div>
-            <div className="row" style={{ gap: 14 }}>
-              <div className="fld" style={{ flex: 1 }}><span className="lbl">Role *</span>
-                <select className="inp" value={form.data.role} onChange={(e) => setForm({ ...form, data: { ...form.data, role: e.target.value as typeof form.data.role } })}>
-                  <option value="camper">Camper</option><option value="owner">Campsite owner</option><option value="admin">Administrator</option>
-                </select>
-              </div>
-              <div className="fld" style={{ flex: 1 }}><span className="lbl">Status</span>
-                <select className="inp" value={form.data.st} onChange={(e) => setForm({ ...form, data: { ...form.data, st: e.target.value } })}><option value="Active">Active</option><option value="Suspended">Suspended</option></select>
-              </div>
-            </div>
-            <div className="fld"><span className="lbl">Phone</span><input className="inp" type="tel" value={form.data.phone} onChange={(e) => setForm({ ...form, data: { ...form.data, phone: e.target.value } })} /></div>
-            <p className="mut">Role-based access: campers book, owners manage campsites and bookings, administrators manage the platform.</p>
-            <div className="row" style={{ justifyContent: 'flex-end' }}>
-              <button className="btn" onClick={() => setForm(null)}>Cancel</button>
-              <button className="btn p" onClick={notConnected}>{form.mode === 'edit' ? 'Save changes' : 'Create user'}</button>
-            </div>
+            ))}</tbody>
+          </table>
+        </div>
+      ) : <div className="card empty"><h3>{filters.page > totalPages ? 'No users on this page' : 'No users match these filters'}</h3></div>}
+      {(matching > pageSize || filters.page > 1) && <div className="pg">
+        <button aria-label="Previous page" disabled={filters.page <= 1 || busy} onClick={() => changeFilters({ ...filters, page: Math.min(totalPages, filters.page - 1) })}>←</button>
+        <span aria-current="page">{filters.page} / {totalPages}</span>
+        <button aria-label="Next page" disabled={filters.page >= totalPages || busy} onClick={() => changeFilters({ ...filters, page: filters.page + 1 })}>→</button>
+      </div>}
+      {panel && <dialog ref={dialog} className="mod admin-user-dialog" aria-labelledby="admin-user-dialog-title" onCancel={(event) => {
+        event.preventDefault()
+        if (!busy) closePanel()
+      }}>
+        <div className="admin-dialog-header">
+          <h3 id="admin-user-dialog-title">{panel.kind === 'view' ? 'User details' : panel.kind === 'edit' ? 'Edit user' : 'Create user'}</h3>
+          <button type="button" className="admin-dialog-close" aria-label="Close user dialog" disabled={busy} onClick={closePanel}><span aria-hidden="true">×</span></button>
+        </div>
+        {error && <p className="ermsg" role="alert">{error}</p>}
+        {panel.kind === 'view' ? <>
+          <h4>{panel.user.name}</h4>
+          <div className="kv" style={{ margin: '12px 0 18px' }}>
+            <span className="k">Email</span><span>{panel.user.email}</span>
+            <span className="k">Phone</span><span>{panel.user.phone || '—'}</span>
+            <span className="k">Role</span><span>{ROLE_LABEL[panel.user.role]}</span>
+            <span className="k">Status</span><span><StatusBadge status={panel.user.status} /></span>
+            <span className="k">Registered</span><span>{fmtDate(panel.user.joined)}</span>
+            <span className="k">Last seen</span><span>{panel.user.lastSeen ? fmtDate(panel.user.lastSeen, true) : '—'}</span>
           </div>
-        </div></div>
-      )}
-
-      {viewing && (
-        <div className="ovl"><div className="mod">
-          <div className="sec"><h3>User details</h3><button className="btn g s mla" style={{ marginLeft: 'auto' }} onClick={() => setViewing(null)}>Close</button></div>
-          <div className="row" style={{ gap: 12, marginTop: 8 }}><span className="av" style={{ width: 46, height: 46, fontSize: 15 }}>{initials(viewing.name)}</span><div><b>{viewing.name}</b><div className="mut">{viewing.email}</div></div></div>
-          <div className="kv" style={{ marginTop: 16 }}>
-            <span className="k">Role</span><span>{ROLE_LABEL[viewing.role]}</span>
-            <span className="k">Status</span><span><span className={viewing.st === 'Active' ? 'bg ok' : 'bg er'}>{viewing.st}</span></span>
-            <span className="k">Registered</span><span>{viewing.joined}</span>
-            <span className="k">Phone</span><span>{viewing.phone}</span>
-            <span className="k">Activity</span><span>{viewing.activity}</span>
-            <span className="k">Last seen</span><span>{viewing.seen}</span>
-          </div>
-          <div className="row" style={{ marginTop: 18, justifyContent: 'flex-end' }}>
-            <button className="btn" onClick={() => setViewing(null)}>Close</button>
-            <button className="btn p" onClick={() => edit(viewing)}>Edit user</button>
-          </div>
-        </div></div>
-      )}
+          <button className="btn p s" onClick={() => setPanel({ kind: 'edit', user: panel.user })}>Edit user</button>
+        </> : <UserForm key={panel.kind === 'edit' ? panel.user.id : 'create'} user={panel.kind === 'edit' ? panel.user : undefined}
+          self={panel.kind === 'edit' && panel.user.id === currentId} busy={busy} onCancel={closePanel} onSave={save} />}
+      </dialog>}
     </div>
   )
 }

@@ -11,7 +11,7 @@ interface ConfirmOptions {
 }
 
 interface Feedback {
-  toast: (text: string) => void
+  toast: (text: string, durationMs?: number) => void
   /** Actions that need the backend show this until the REST API is wired in. */
   notConnected: () => void
   confirm: (opts: ConfirmOptions) => void
@@ -26,32 +26,38 @@ export function useFeedback(): Feedback {
 }
 
 export function FeedbackProvider({ children }: { children: ReactNode }) {
-  const [text, setText] = useState<string | null>(null)
+  const [notice, setNotice] = useState<{ text: string; durationMs?: number } | null>(null)
   const [modal, setModal] = useState<ConfirmOptions | null>(null)
   const [reason, setReason] = useState('')
 
-  const toast = useCallback((t: string) => setText(t), [])
-  const notConnected = useCallback(() => setText('Not connected to the backend yet'), [])
+  const toast = useCallback((text: string, durationMs?: number) => setNotice({ text, durationMs }), [])
+  const notConnected = useCallback(() => toast('Not connected to the backend yet'), [toast])
   const confirm = useCallback((o: ConfirmOptions) => {
     setReason('')
     setModal(o)
   }, [])
 
+  useEffect(() => {
+    if (notice?.durationMs === undefined) return
+    const timeout = window.setTimeout(() => setNotice((current) => current === notice ? null : current), notice.durationMs)
+    return () => window.clearTimeout(timeout)
+  }, [notice])
+
   // api() in src/api/client.ts fires this when a request cannot reach the backend at all.
   useEffect(() => {
-    const onNetworkToast = (e: Event) => setText((e as CustomEvent<string>).detail)
+    const onNetworkToast = (e: Event) => toast((e as CustomEvent<string>).detail)
     window.addEventListener('vc:toast', onNetworkToast)
     return () => window.removeEventListener('vc:toast', onNetworkToast)
-  }, [])
+  }, [toast])
 
   return (
     <FeedbackContext.Provider value={{ toast, notConnected, confirm }}>
       {children}
-      {text && (
-        <div className="toast">
+      {notice && (
+        <div className="toast" role="status">
           <span className="bd2"></span>
-          <span>{text}</span>
-          <button className="btn g s" style={{ color: '#9FB6AA', marginLeft: 'auto' }} onClick={() => setText(null)}>
+          <span>{notice.text}</span>
+          <button className="btn g s" style={{ color: '#9FB6AA', marginLeft: 'auto' }} onClick={() => setNotice(null)}>
             Dismiss
           </button>
         </div>
