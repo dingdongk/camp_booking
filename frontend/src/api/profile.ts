@@ -8,7 +8,7 @@ import { api } from './client'
 export async function getCamperProfile(): Promise<{
   name: string; dob: string; email: string; phone: string; city: string; bio: string; since: string; notifications: string[]
 }> {
-  throw new Error('Not connected to a real backend yet.')
+  return api('/me/profile')
 }
 
 export type OwnerProfile = {

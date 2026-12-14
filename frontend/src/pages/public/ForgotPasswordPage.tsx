@@ -1,11 +1,33 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { forgotPassword } from '../../auth/session'
 import { useFeedback } from '../../components/ui/Feedback'
 
 export default function ForgotPasswordPage() {
   const navigate = useNavigate()
-  const { notConnected } = useFeedback()
+  const { toast } = useFeedback()
   const [email, setEmail] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function handleSubmit() {
+    setError(null)
+
+    if (!email.trim()) {
+      setError('Please enter your email address.')
+      return
+    }
+
+    setBusy(true)
+    try {
+      await forgotPassword(email.trim())
+      toast('If an account exists for this email, a password reset link has been sent.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not send the reset link.')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
     <div className="wrap" style={{ maxWidth: 520 }}>
@@ -17,7 +39,8 @@ export default function ForgotPasswordPage() {
           <div className="fld"><span className="lbl">Email address *</span>
             <input className="inp" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
-          <button className="btn p w" onClick={notConnected}>Send reset link</button>
+          {error && <div className="row" style={{ gap: 9 }}><span className="bg er">{error}</span></div>}
+          <button className="btn p w" disabled={busy} onClick={() => void handleSubmit()}>{busy ? 'Sending…' : 'Send reset link'}</button>
         </div>
       </div>
     </div>

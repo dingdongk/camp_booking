@@ -44,7 +44,9 @@ export default function CampsiteDetailPage() {
   const coord = `${s.lat.toFixed(4)}° N, ${s.lng.toFixed(4)}° E`
   const gmaps = `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lng}`
   const gdir = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`
-  const book = () => navigate(`/campsites/${s.id}/book`)
+  const book = () => navigate(
+    `/campsites/${s.id}/book?from=${dates.from}&to=${dates.to}&guests=${dates.guests}`
+  )
 
   return (
     <div className="wrap">
