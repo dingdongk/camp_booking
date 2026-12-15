@@ -4,8 +4,6 @@ import { login } from '../../auth/session'
 
 type Role = 'camper' | 'owner' | 'admin'
 
-// Static labels for the 3 role cards below - not account data, so this isn't mock data to remove
-// (see remove-all-mocks-master-plan.md): it never came from an API and never will.
 const ROLE_CARDS: { role: Role; name: string; ab: string; note: string; dash: string; bg: string; fg: string }[] = [
   { role: 'camper', name: 'Camper', ab: 'CA', note: 'Discover campsites, send booking requests, review completed stays.', dash: 'Camper dashboard', bg: '#EFE3D4', fg: '#7A5230' },
   { role: 'owner', name: 'Campsite owner', ab: 'OW', note: 'Manage campsites, availability, booking requests and verification.', dash: 'Owner dashboard', bg: '#DCEBE2', fg: '#13412E' },

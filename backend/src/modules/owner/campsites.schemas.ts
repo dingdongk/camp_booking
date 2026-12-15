@@ -18,9 +18,6 @@ export const daySettingsBody = z.object({ capacityOverride: z.number().int().min
 
 export const CATEGORIES = ['forest_mountain', 'beachfront', 'lakeside', 'glamping', 'family_friendly'] as const
 
-// Two shapes in one array: a photo already in Storage (referenced by path) or a brand-new one
-// sent as base64 bytes right in this request — the service uploads it only after every other
-// field and every other photo in the batch has already passed validation (see campsites.service.ts).
 const existingPhotoSchema = z.object({
   kind: z.literal('existing'),
   path: z.string().min(1),
@@ -49,8 +46,6 @@ const nearbyPlaceSchema = z.object({
   distanceLabel: z.string().min(1),
 })
 
-// listingStatus accepts all three DB values (not just draft/listed) so the service can reject
-// 'hidden' with a 403 ("only an admin can hide a listing") instead of zod rejecting it with a 400.
 export const campsiteBody = z.object({
   name: z.string().min(1),
   province: z.string().min(1),

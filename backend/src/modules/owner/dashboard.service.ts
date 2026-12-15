@@ -16,9 +16,6 @@ type SiteRow = {
   cap_week_open: number
 }
 
-// Next 7 nights (today..+6), same per-day capacity logic as buildMonthCalendar() in campsites.service.ts:
-// a day with no campsite_day_inventory row follows the campsite's own max_capacity; a closed day
-// never holds bookings (DB constraint), so it is excluded from both sides of the occupancy ratio (BR-CAP-01).
 const SITES_SQL = `
   with days as (select generate_series(vn_today(), vn_today() + 6, interval '1 day')::date as day)
   select c.id, c.name, c.province, c.listing_status, c.is_active, c.max_capacity,
@@ -44,9 +41,6 @@ const SITES_SQL = `
    order by c.created_at
 `
 
-// Sequential, not Promise.all: the Supabase pooler caps session-mode connections (15 total,
-// shared with every other request in flight) and this is already the widest fan-out of queries
-// in the codebase — running them one at a time keeps this endpoint from starving everyone else.
 export async function getDashboard(ownerId: string) {
   const sitesRes = await pool.query<SiteRow>(SITES_SQL, [ownerId])
   const bizRes = await pool.query<{ business_name: string | null; full_name: string }>(

@@ -1,5 +1,3 @@
-// Shapes follow the prototype mock data; the backend REST API should return the same fields.
-
 export type VerificationStatus = 'approved' | 'pending' | 'rejected' | 'none'
 export type ListingStatus = 'listed' | 'draft' | 'hidden'
 export type BookingStatus = 'pending' | 'confirmed' | 'arrived' | 'checked_in' | 'completed' | 'rejected' | 'cancelled'
@@ -35,7 +33,6 @@ export interface Campsite {
   district: string
   zoom: number
   near: string[]
-  /** [name, description, price per night] */
   stay: [string, string, number][]
 }
 
@@ -135,7 +132,6 @@ export interface Announcement {
   body: string
 }
 
-/** Campsite plus values the API computes (rating from visible reviews, places left for the searched dates). */
 export interface CampsiteSummary extends Campsite {
   placesLeft: number
 }
@@ -154,7 +150,6 @@ export interface MapPoint {
   ver: VerificationStatus | 'unregistered'
 }
 
-/** Booking as the API returns it: joined campsite/camper info plus the actions the current user may take. */
 export interface BookingView extends Booking {
   site: Pick<Campsite, 'id' | 'name' | 'addr' | 'prov' | 'hue' | 'ver' | 'owner' | 'price' | 'cap' | 'rating'>
   ownerPhone: string

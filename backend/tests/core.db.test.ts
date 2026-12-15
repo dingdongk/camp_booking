@@ -10,9 +10,6 @@ const dbUp = env.DATABASE_URL ? await pool.query('select 1').then(() => true, ()
 const authUp = Boolean(env.SUPABASE_URL && env.SUPABASE_SECRET_KEY)
 const ready = dbUp && authUp
 
-// The whole team shares this database and it has no seed data (see database/README.md), so this
-// file creates its own camper/owner accounts and one campsite below, and removes everything in
-// afterAll. Real accounts are needed (not just UUIDs) because profiles.id references auth.users.
 const admin = ready ? createClient(env.SUPABASE_URL!, env.SUPABASE_SECRET_KEY!) : null
 
 async function createAccount(email: string, fullName: string, role: 'camper' | 'owner') {
@@ -44,7 +41,6 @@ if (ready) {
   )
   PINE_HILL = rows[0].id
 
-  // One booking per camper so "asUser" has something of its own to see and something to be denied.
   const far = (n: number) => pool.query(`select (vn_today() + ${n})::text d`).then((r) => r.rows[0].d as string)
   const [from, to] = [await far(90), await far(92)]
   const contact = { name: 'Test Camper', phone: '0900000000', email: 'core-db-test@vietcamp.test' }
@@ -61,13 +57,12 @@ if (ready) {
 afterAll(async () => {
   if (ready) {
     await pool.query('delete from bookings where campsite_id = $1', [PINE_HILL])
-    await pool.query('delete from campsites where id = $1', [PINE_HILL]) // cascades campsite_day_inventory
-    for (const id of [CAMPER1, CAMPER2, OWNER1]) await admin!.auth.admin.deleteUser(id) // cascades profiles
+    await pool.query('delete from campsites where id = $1', [PINE_HILL])
+    for (const id of [CAMPER1, CAMPER2, OWNER1]) await admin!.auth.admin.deleteUser(id)
   }
   await pool.end()
 })
 
-/** Runs fn in a transaction that is always rolled back, so it never affects the shared database. */
 async function rolledBack<T>(fn: (c: import('pg').PoolClient) => Promise<T>): Promise<T> {
   const c = await pool.connect()
   try {
@@ -107,10 +102,10 @@ describe.skipIf(!ready)('database', () => {
     try {
       await a.query('begin')
       await b.query('begin')
-      await reserve(a, PINE_HILL, day, next, 15)                        // 15 of 20
-      const second = reserve(b, PINE_HILL, day, next, 10)               // waits for a's row lock
+      await reserve(a, PINE_HILL, day, next, 15)
+      const second = reserve(b, PINE_HILL, day, next, 10)
       await new Promise((r) => setTimeout(r, 200))
-      await a.query('commit')                                           // a done: 5 left
+      await a.query('commit')
       await expect(second).rejects.toMatchObject({ status: 409, code: 'not_enough_places' })
       await b.query('rollback')
       const left = (await pool.query(
@@ -129,9 +124,9 @@ describe.skipIf(!ready)('database', () => {
     const contact = { name: 'Test Camper', phone: '0900000000', email: 'core-db-test@vietcamp.test' }
     const day = (n: number) => pool.query(`select (vn_today() + ${n})::text d`).then((r) => r.rows[0].d as string)
     const fixtures: { status: string; from: string; to: string; guests: number }[] = [
-      { status: 'checked_in', from: await day(-5), to: await day(-1), guests: 2 },   // ended yesterday -> completed
-      { status: 'confirmed', from: await day(-6), to: await day(-2), guests: 1 },    // ended 2 days ago -> no_show
-      { status: 'pending', from: await day(0), to: await day(2), guests: 1 },        // arrival day reached -> expired
+      { status: 'checked_in', from: await day(-5), to: await day(-1), guests: 2 },
+      { status: 'confirmed', from: await day(-6), to: await day(-2), guests: 1 },
+      { status: 'pending', from: await day(0), to: await day(2), guests: 1 },
     ]
     for (const f of fixtures) {
       await reserve(pool, PINE_HILL, f.from, f.to, f.guests)
@@ -167,6 +162,3 @@ describe.skipIf(!ready)('database', () => {
     ))).rejects.toMatchObject({ code: '23514', constraint: 'inventory_within_capacity' })
   })
 })
-
-// GET /api/v1/me against the real database is covered end to end by tests/auth.test.ts, via a
-// real login — no need for a second copy here that hand-signs its own token.

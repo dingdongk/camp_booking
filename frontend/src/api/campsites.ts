@@ -67,8 +67,6 @@ export async function getHome(): Promise<{
   return api('/campsites/home')
 }
 
-// Owner-only self-preview (see .claude/todolist/campsite-owner-view.md): backed by
-// GET /owner/campsites/:id/view, not a public detail endpoint. `similar` is always empty here.
 export async function getCampsiteDetail(
   id: string,
   month: string,

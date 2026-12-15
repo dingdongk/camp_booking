@@ -6,8 +6,6 @@ import { env } from '../src/config/env.js'
 import { pool } from '../src/db/pool.js'
 import { reserve } from '../src/modules/bookings/capacity.js'
 
-// The whole team shares this database (see database/README.md), so this file creates its own
-// throwaway owner/campsites below and deletes them again in afterAll.
 const dbUp = env.DATABASE_URL ? await pool.query('select 1').then(() => true, () => false) : false
 const authUp = Boolean(env.SUPABASE_URL && env.SUPABASE_SECRET_KEY)
 const toolsUp = Boolean(env.TOOL_API_TOKEN)
@@ -27,8 +25,6 @@ if (ready) {
   await request(app).post('/api/v1/auth/register').send({ email: EMAIL_OWNER_DRAFT, password: PASSWORD, fullName: 'Tools Owner Draft', role: 'owner' })
   const login = await request(app).post('/api/v1/auth/login').send({ email: EMAIL_OWNER, password: PASSWORD })
   tokenOwner = login.body.accessToken
-  // An owner may only have one campsite (see owner-one-campsite-publish-only.md), so the draft
-  // campsite below needs its own, separate owner - it cannot be a second campsite for tokenOwner.
   const tokenOwnerDraft = (await request(app).post('/api/v1/auth/login').send({ email: EMAIL_OWNER_DRAFT, password: PASSWORD })).body.accessToken
 
   const listed = await request(app).post('/api/v1/owner/campsites').set('Authorization', `Bearer ${tokenOwner}`).send({

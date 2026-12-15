@@ -33,7 +33,6 @@ export async function handleAdminReport(adminId: string, id: string, input: Admi
     let body: string
     let report: NotifiableReport
     if (input.action === 'hide') {
-      // Lock the campsite first, consistent with Admin Campsites deletion.
       const { rowCount } = await client.query(`
         update campsites set listing_status = 'hidden'
          where id = (select campsite_id from reports where id = $1) and listing_status = 'listed'

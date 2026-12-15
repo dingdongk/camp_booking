@@ -11,7 +11,6 @@ from app.config import get_tool_config
 from app.logging_config import log, request_id, request_id_context
 
 
-# Created lazily so importing tools does not require environment configuration.
 _client: httpx.AsyncClient | None = None
 
 
@@ -33,7 +32,6 @@ async def _get(
     expected_type: type,
     params: dict[str, str | int] | None = None,
 ) -> Any:
-    # Context is task-local; never mutate the shared client's correlation headers.
     current_id = request_id_context.get() or request_id()
     token = request_id_context.set(current_id)
     tool_name = "search_campsites" if path.endswith("search-campsites") else (
@@ -181,8 +179,6 @@ async def get_availability(
     )
 
 
-# Pass this registry to Agent(tools=BACKEND_TOOLS) when agent wiring is added.
-# FunctionTool exposes each function's name, type hints, and docstring to ADK.
 BACKEND_TOOLS: list[FunctionTool] = [
     FunctionTool(func=search_campsites),
     FunctionTool(func=get_campsite),

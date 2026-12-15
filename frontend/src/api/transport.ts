@@ -1,6 +1,5 @@
 import { log, pathname, requestId } from '../utils/logger.ts'
 
-/** Log metadata without consuming responses or changing fetch failure semantics. */
 export async function tracedFetch(url: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers)
   const id = requestId(headers.get('X-Request-ID'))

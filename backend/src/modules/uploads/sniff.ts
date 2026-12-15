@@ -11,7 +11,6 @@ const SIGNATURES: { mime: string; check: (b: Buffer) => boolean }[] = [
   { mime: 'application/pdf', check: (b) => b.length >= 4 && b.subarray(0, 4).toString('ascii') === '%PDF' },
 ]
 
-/** Identifies a file by its leading bytes rather than trusting the client-supplied Content-Type. */
 export function sniffMime(bytes: Buffer): string | null {
   return SIGNATURES.find((s) => s.check(bytes))?.mime ?? null
 }

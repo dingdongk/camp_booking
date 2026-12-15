@@ -10,7 +10,6 @@ import { createBookingBody } from '../modules/camper/bookings.schemas.js'
 import { createReviewBody, updateReviewBody } from '../modules/community/reviews.schemas.js'
 import { createReportBody } from '../modules/community/reports.schemas.js'
 
-// zod has a built-in JSON Schema generator; 'openapi-3.0' shapes it as an OpenAPI Schema Object directly.
 const schema = (s: z.ZodType) => z.toJSONSchema(s, { target: 'openapi-3.0' })
 
 const adminCampsitePathId = { in: 'path', name: 'id', required: true, schema: { type: 'string', format: 'uuid' } }
@@ -26,8 +25,6 @@ const errorResponse = {
   },
 }
 
-// Convention for new modules: add their zod schemas to components.schemas and a path entry here,
-// in the same change that adds the route — see .claude/todolist (Swagger task) for the rationale.
 export const openApiDocument = {
   openapi: '3.0.3',
   info: {

@@ -8,11 +8,8 @@ type Role = 'camper' | 'owner' | 'admin'
 type Status = 'active' | 'suspended'
 export type Profile = { id: string; role: Role; status: Status; fullName: string }
 
-// Supabase publishes the project's current signing keys here; jose fetches and caches them.
 const jwks: JWTVerifyGetKey | null = env.SUPABASE_JWKS_URL ? createRemoteJWKSet(new URL(env.SUPABASE_JWKS_URL)) : null
 
-// Shared with modules/auth: looked up right after login/refresh too, so a suspended
-// account is refused even before its old token would have expired.
 export async function loadProfile(userId: string): Promise<Profile | null> {
   const { rows } = await pool.query<{ role: Role; status: Status; full_name: string }>(
     'select role, status, full_name from profiles where id = $1',

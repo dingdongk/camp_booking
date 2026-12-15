@@ -35,7 +35,6 @@ export async function listVerificationRequests(): Promise<RequestView[]> {
 
 export async function reviewVerification(adminId: string, requestId: string, decision: ReviewVerification): Promise<void> {
   await withTransaction(async (client) => {
-    // Serialize decisions for a campsite and wait for any existing FK key-share locks from submissions.
     const { rows: [site] } = await client.query<{ id: string }>(`
       select c.id from campsites c
       join verification_requests r on r.campsite_id = c.id

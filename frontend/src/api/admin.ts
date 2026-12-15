@@ -1,4 +1,3 @@
-// Remaining Admin list functions use placeholders until their APIs are implemented.
 import type { Announcement, ListingStatus, Review, UserRole, VerificationRequest, VerificationStatus } from '../types/models'
 import { api } from './client'
 

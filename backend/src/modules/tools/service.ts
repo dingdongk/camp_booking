@@ -1,8 +1,6 @@
 import { pool } from '../../db/pool.js'
 import { httpError } from '../../utils/errors.js'
 
-// These queries only ever touch public_campsites / campsite_availability() - the AI never
-// gets bookings, profiles or chat data (BR-AI-02).
 const SEARCH_LIMIT = 20
 
 type PublicCampsiteRow = {

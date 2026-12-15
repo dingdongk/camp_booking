@@ -7,9 +7,9 @@ export const searchCampsitesQuery = z.object({
   category: z.enum(CATEGORIES).optional(),
   guests: z.string().regex(/^\d+$/).optional(),
   maxPriceVnd: z.string().regex(/^\d+$/).optional(),
-  services: z.string().min(1).optional(), // comma-separated, e.g. "Firewood delivery,Kayak hire"
+  services: z.string().min(1).optional(),
   verifiedOnly: z.enum(['true', 'false']).optional(),
-  description: z.string().min(1).optional(), // free-text, matched against the description column
+  description: z.string().min(1).optional(),
 })
 
 export const campsiteIdParams = z.object({ id: z.string().uuid() })
