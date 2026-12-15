@@ -6,8 +6,6 @@ import { env } from '../src/config/env.js'
 import { pool } from '../src/db/pool.js'
 import { putFile, removeFile } from '../src/db/storage.js'
 
-// The whole team shares this database and it has no seed data (see database/README.md), so this
-// file creates its own throwaway accounts and files below and deletes them again in afterAll.
 const dbUp = env.DATABASE_URL ? await pool.query('select 1').then(() => true, () => false) : false
 const authUp = Boolean(env.SUPABASE_URL && env.SUPABASE_SECRET_KEY)
 
@@ -46,7 +44,6 @@ afterAll(async () => {
 const PDF_HEADER = Buffer.from('%PDF-1.4\n')
 const pdf = (size = 64) => Buffer.concat([PDF_HEADER, Buffer.alloc(size)])
 
-// Forces supertest to buffer a non-JSON, non-text response into res.body as a Buffer.
 const asBuffer = (res: import('node:http').IncomingMessage, cb: (err: Error | null, body: Buffer) => void) => {
   const chunks: Buffer[] = []
   res.on('data', (c: Buffer) => chunks.push(c))
@@ -55,8 +52,6 @@ const asBuffer = (res: import('node:http').IncomingMessage, cb: (err: Error | nu
 
 describe.skipIf(!dbUp || !authUp)('GET /api/v1/files/:bucket/*path', () => {
   test('the owner can read a private file back; another user is refused', async () => {
-    // No upload HTTP endpoint exists any more (file-handling is internal-only; see
-    // campsites.service.ts) - fixtures for this read-only route are created directly in Storage.
     const path = `${userIdA}/${Date.now()}.pdf`
     await putFile('verification-docs', path, pdf(), 'application/pdf')
     createdFiles.push({ bucket: 'verification-docs', path })

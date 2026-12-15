@@ -81,6 +81,5 @@ export async function deleteAdminCampsite(id: string) {
     await client.query('delete from campsites where id = $1', [id])
     return rows
   })
-  // Supabase Storage is separate from the database transaction.
   await Promise.allSettled(files.map(({ bucket, path }) => removeFile(bucket, path)))
 }

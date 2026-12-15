@@ -11,10 +11,7 @@ import type { ownerProfileBody } from './schemas.js'
 
 type OwnerProfileBody = z.infer<typeof ownerProfileBody>
 
-// A random name per upload, not a fixed '<ownerId>/logo.<ext>': putFile() uploads with
-// upsert:false (see db/storage.ts), so re-uploading at the same path on a second logo change
-// fails with Storage's "resource already exists" - the old file is removed separately below.
-const LOGO_BUCKET = 'campsite-photos' // reuse the existing public bucket; path '<ownerId>/logo-<uuid>.<ext>'
+const LOGO_BUCKET = 'campsite-photos'
 const LOGO_MAX_BYTES = 5 * 1024 * 1024
 const LOGO_EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
 

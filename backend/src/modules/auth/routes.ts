@@ -17,8 +17,6 @@ import {
 
 export const authRouter = Router()
 
-// Express only parses incoming cookies with the cookie-parser package; this project skips that
-// dependency for one cookie, read straight from the header instead.
 function readCookie(req: Request, name: string): string | undefined {
   const header = req.headers.cookie
   if (!header) return undefined

@@ -63,7 +63,6 @@ function authFailure(err: AuthError) {
 
 function asAdminMutation<T>(actorId: string, change: (client: PoolClient) => Promise<T>): Promise<T> {
   return withTransaction(async (client) => {
-    // Recheck the role after serializing Admin account changes, including two admins editing each other.
     await client.query("select pg_advisory_xact_lock(hashtext('vietcamp.admin.users'))")
     const { rowCount } = await client.query("select 1 from profiles where id = $1 and role = 'admin' and status = 'active'", [actorId])
     if (!rowCount) throw httpError(403, 'forbidden', 'Only an active administrator can manage users.')
@@ -95,7 +94,6 @@ export async function createAdminUser(actorId: string, input: AdminUserCreate) {
     })
   } catch (err) {
     if (createdId) {
-      // Auth creation committed separately. Clean up only the user just created by this request.
       try {
         const result = await auth.deleteUser(createdId)
         if (result.error) throw result.error
@@ -127,7 +125,6 @@ export async function editAdminUser(actorId: string, id: string, input: AdminUse
       `, [id, input.name, input.email, input.phone, input.role, input.status])
       if (input.role === 'owner') await ensureOwnerProfile(client, id)
 
-      // This project creates profiles on Auth INSERT. Email changes also have to reach the Auth identity.
       if (input.email && input.email !== current.email) {
         const auth = authAdmin()
         const { data, error: getError } = await auth.getUserById(id)
@@ -161,8 +158,6 @@ export async function editAdminUser(actorId: string, id: string, input: AdminUse
 export async function deleteAdminUser(actorId: string, id: string) {
   if (actorId === id) throw httpError(409, 'self_restriction', 'You cannot delete your own administrator account.')
   await asAdminMutation(actorId, async (client) => {
-    // Auth deletion cascades to profiles. Check business records before asking Auth to delete.
-    // Do not lock the profile row while waiting for Auth's separate transaction.
     const { rows: [user] } = await client.query<{ hasHistory: boolean }>(`
       select exists (
         select 1 from campsites where owner_id = $1

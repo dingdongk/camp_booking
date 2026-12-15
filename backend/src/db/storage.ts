@@ -2,8 +2,6 @@ import { createClient } from '@supabase/supabase-js'
 import { env } from '../config/env.js'
 import { httpError } from '../utils/errors.js'
 
-// A single client for every Storage call: unlike auth (one client per login), there is no
-// per-user session to isolate here — every call already carries its own bucket + path.
 const supabase =
   env.SUPABASE_URL && env.SUPABASE_SECRET_KEY
     ? createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, { auth: { persistSession: false } })

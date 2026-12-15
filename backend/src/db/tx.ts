@@ -16,7 +16,6 @@ export async function withTransaction<T>(fn: (client: PoolClient) => Promise<T>)
   }
 }
 
-// Runs fn as this user: RLS policies and triggers see auth.uid() = userId.
 export function asUser<T>(userId: string, fn: (client: PoolClient) => Promise<T>): Promise<T> {
   return withTransaction(async (client) => {
     await client.query('set local role authenticated')

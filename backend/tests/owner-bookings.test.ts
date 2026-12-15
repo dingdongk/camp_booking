@@ -6,8 +6,6 @@ import { env } from '../src/config/env.js'
 import { pool } from '../src/db/pool.js'
 import { reserve } from '../src/modules/bookings/capacity.js'
 
-// The whole team shares this database and it has no seed data (see database/README.md), so this
-// file creates its own throwaway accounts/campsite below and deletes them again in afterAll.
 const dbUp = env.DATABASE_URL ? await pool.query('select 1').then(() => true, () => false) : false
 const authUp = Boolean(env.SUPABASE_URL && env.SUPABASE_SECRET_KEY)
 const ready = dbUp && authUp
@@ -71,8 +69,6 @@ async function vnDay(offset: number): Promise<string> {
   return (await pool.query('select (vn_today() + $1::int)::text d', [offset])).rows[0].d as string
 }
 
-/** No booking-creation API exists yet (CAM-01, out of scope) — mirrors the fixture pattern already
- * used in owner-campsites.test.ts / owner-availability.test.ts. */
 async function createPendingBooking(checkInOffset: number, checkOutOffset: number, guests = 2) {
   const checkIn = await vnDay(checkInOffset)
   const checkOut = await vnDay(checkOutOffset)

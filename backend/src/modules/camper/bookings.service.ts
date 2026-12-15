@@ -225,7 +225,6 @@ type CreateBookingInput = {
 
 export async function createMyBooking(camperId: string, input: CreateBookingInput) {
   return withTransaction(async (client) => {
-    // Confirm the caller is still an active camper.
     const camperResult = await client.query(
       `select 1
          from profiles
@@ -240,7 +239,6 @@ export async function createMyBooking(camperId: string, input: CreateBookingInpu
       throw httpError(403, 'forbidden', 'An active camper account is required to book.')
     }
 
-    // Validate the dates, including impossible calendar dates.
     const validDate = (value: string) => {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
       const parsed = new Date(`${value}T00:00:00Z`)
@@ -262,7 +260,6 @@ export async function createMyBooking(camperId: string, input: CreateBookingInpu
       throw httpError(400, 'invalid_guests', 'Please provide a valid guest count.')
     }
 
-    // Lock the campsite while checking its listing and capacity settings.
     const siteResult = await client.query<{
       id: string
       base_price_vnd: number
@@ -287,7 +284,6 @@ export async function createMyBooking(camperId: string, input: CreateBookingInpu
       throw httpError(400, 'invalid_guests', 'Guest count exceeds this campsite capacity.')
     }
 
-    // Lock and reserve capacity for every night. Any failure rolls back the transaction.
     await reserve(
       client,
       input.campsiteId,
@@ -296,7 +292,6 @@ export async function createMyBooking(camperId: string, input: CreateBookingInpu
       input.guests,
     )
 
-    // Create the booking in the same transaction as the reservation.
     const inserted = await client.query<{ id: string }>(
       `insert into bookings (
          campsite_id,
@@ -336,7 +331,6 @@ export async function createMyBooking(camperId: string, input: CreateBookingInpu
       throw new Error('Booking insert did not return a booking ID')
     }
 
-    // Return the booking in the same format used by booking history.
     const result = await client.query<CamperBookingRow>(
       `${SELECT}
         where b.id = $1 and b.camper_id = $2`,
@@ -358,7 +352,6 @@ export async function cancelMyBooking(
   reason?: string,
 ) {
   return asUser(camperId, async (client) => {
-    // Lock the booking so two cancellation requests cannot release capacity twice.
     const result = await client.query<{
       id: string
       campsite_id: string
@@ -406,7 +399,6 @@ export async function cancelMyBooking(
       [bookingId, camperId, reason?.trim() || null],
     )
 
-    // Release capacity only if this booking previously held it.
     if (HOLDS_CAPACITY.has(booking.status)) {
       await release(
         client,

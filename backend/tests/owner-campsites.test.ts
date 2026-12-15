@@ -7,8 +7,6 @@ import { pool } from '../src/db/pool.js'
 import { release, reserve } from '../src/modules/bookings/capacity.js'
 import { removeFile } from '../src/db/storage.js'
 
-// The whole team shares this database and it has no seed data (see database/README.md), so this
-// file creates its own throwaway accounts/campsite below and deletes them again in afterAll.
 const dbUp = env.DATABASE_URL ? await pool.query('select 1').then(() => true, () => false) : false
 const authUp = Boolean(env.SUPABASE_URL && env.SUPABASE_SECRET_KEY)
 const ready = dbUp && authUp
@@ -37,8 +35,6 @@ const validBody = {
   listingStatus: 'draft',
 }
 
-// Each owner account may now only ever create one campsite (see owner-one-campsite-publish-only.md),
-// so any test that needs an additional successful create must register its own throwaway owner.
 async function registerOwner(label: string): Promise<{ token: string; email: string }> {
   const email = `owner-campsites-${label}-${stamp}@vietcamp.test`
   await request(app).post('/api/v1/auth/register').send({ email, password: PASSWORD, fullName: label, role: 'owner' })
@@ -275,9 +271,6 @@ describe.skipIf(!ready)('GET/PUT/DELETE /api/v1/owner/campsites/:id', () => {
     const next = (await pool.query("select (vn_today() + 122)::text d")).rows[0].d as string
     const camperId = (await request(app).get('/api/v1/me').set('Authorization', `Bearer ${tokenCamper}`)).body.id
 
-    // reserve() + the booking insert run in one transaction so core.db.test.ts's cross-campsite
-    // inventory-vs-bookings consistency check (running concurrently, in another file) never
-    // observes the brief in-between state where the reservation exists but the booking row doesn't.
     const client = await pool.connect()
     let bookingId: string
     try {
@@ -301,9 +294,6 @@ describe.skipIf(!ready)('GET/PUT/DELETE /api/v1/owner/campsites/:id', () => {
     const blocked = await request(app).delete(`/api/v1/owner/campsites/${campsiteId}`).set('Authorization', `Bearer ${tokenA}`)
     expect(blocked.status).toBe(409)
 
-    // A real cancellation calls release() in the same transaction as the status change; mirror
-    // that here so campsite_day_inventory stays consistent with bookings for the shared checks
-    // in tests/core.db.test.ts, which run concurrently against the whole database.
     await pool.query('delete from bookings where id = $1', [bookingId])
     await release(pool, campsiteId, day, next, 2)
 
@@ -414,7 +404,6 @@ describe.skipIf(!ready)('campsite photo upload (base64 embedded in the save requ
   })
 
   test('editing a listed campsite to drop a real photo deletes it from Supabase Storage for real', async () => {
-    // 4 real round-trips to Supabase cloud (create, GET, PUT, fetch) can exceed the 5s default.
     const { token, email } = await registerOwner('photo5')
     photoOwnerEmails.push(email)
     const create = await request(app)
@@ -433,8 +422,6 @@ describe.skipIf(!ready)('campsite photo upload (base64 embedded in the save requ
       .send({ ...validBody, listingStatus: 'listed', photos: [] })
     expect(put.status).toBe(200)
 
-    // Supabase's public-object endpoint reports a missing file as HTTP 400 with a "404" error
-    // body (NoSuchKey), not an HTTP 404 - this is real Supabase Storage behavior, not ours to fix.
     const fetched = await fetch(photoUrl)
     expect(fetched.status).toBe(400)
     expect((await fetched.json()).code).toBe('NoSuchKey')

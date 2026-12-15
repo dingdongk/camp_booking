@@ -13,7 +13,7 @@ type DocStatus = 'pending' | 'approved' | 'rejected'
 const BUCKET = 'verification-docs'
 const MAX_BYTES = 10 * 1024 * 1024
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' }
-const RECONFIRM_MS = 90 * 24 * 60 * 60 * 1000 // 3 months, same approximation used across the app for this period
+const RECONFIRM_MS = 90 * 24 * 60 * 60 * 1000
 
 type DocRow = {
   doc_type: string
@@ -86,9 +86,6 @@ export async function getVerification(ownerId: string, campsiteId: string) {
   }
 }
 
-// Uploads happen before the transaction (same reasoning as processPhotos in campsites.service.ts):
-// by the time a file is in Storage, every document in the batch has already passed validation, and
-// anything uploaded is cleaned back up if the insert transaction fails for any reason.
 export async function submitVerification(ownerId: string, campsiteId: string, documents: Documents, note?: string): Promise<void> {
   await assertOwnedCampsite(ownerId, campsiteId)
 

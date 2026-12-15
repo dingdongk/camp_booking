@@ -6,12 +6,10 @@ import { useFeedback } from '../ui/Feedback'
 const HIDDEN_ON = ['/chat', '/login', '/register', '/forgot-password']
 const OPEN_EVENT = 'vietcamp:open-chat'
 
-/** Lets any page button open the floating assistant. */
 export function openChatWidget() {
   window.dispatchEvent(new Event(OPEN_EVENT))
 }
 
-/** Floating mini assistant shown on every page except the full chat page and auth pages. */
 export function ChatWidget() {
   const { pathname } = useLocation()
   const navigate = useNavigate()

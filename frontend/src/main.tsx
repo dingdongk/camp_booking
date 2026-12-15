@@ -13,17 +13,12 @@ if (import.meta.hot) import.meta.hot.dispose(disposeLogging)
 const SESSION_BOOTSTRAP_TIMEOUT_MS = 5000
 
 async function bootstrap() {
-  // Resolve the session before the router is even created: react-router's data
-  // routers start running the matched route's loaders as soon as createBrowserRouter()
-  // is called, not when <RouterProvider> mounts — so delaying only render() here
-  // would still race page loaders against this refresh on every full page load.
   await Promise.race([refresh(), new Promise((resolve) => setTimeout(resolve, SESSION_BOOTSTRAP_TIMEOUT_MS))])
 
   const router = createBrowserRouter(routes)
   createRoot(document.getElementById('root')!, {
     onUncaughtError: (error) => {
       reportRuntimeError('react.uncaught_error', error)
-      // Preserve the browser's usual uncaught-error reporting.
       window.reportError(error)
     },
     onCaughtError: (error) => reportRuntimeError('react.caught_error', error),

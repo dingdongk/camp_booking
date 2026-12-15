@@ -37,8 +37,6 @@ apiRouter.use('/owner/dashboard', ownerDashboardRouter)
 apiRouter.use('/files', filesRouter)
 apiRouter.use('/campsites', publicCampsitesRouter)
 
-// Must come before the '/me' mount below: profileRouter's own auth middleware would otherwise
-// run a second time for an exact GET /me request falling through from an unmatched sub-route.
 apiRouter.use('/me/bookings', camperBookingsRouter)
 apiRouter.use('/me/favorites', favoritesRouter)
 apiRouter.use('/me/reviews', reviewsRouter)

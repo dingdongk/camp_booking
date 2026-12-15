@@ -5,14 +5,12 @@ interface ConfirmOptions {
   body: string
   ok: string
   danger?: boolean
-  /** When set, the dialog also collects a required reason text before the confirm button can be pressed. */
   reasonLabel?: string
   onConfirm?: (reason?: string) => void
 }
 
 interface Feedback {
   toast: (text: string, durationMs?: number) => void
-  /** Actions that need the backend show this until the REST API is wired in. */
   notConnected: () => void
   confirm: (opts: ConfirmOptions) => void
 }
@@ -43,7 +41,6 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timeout)
   }, [notice])
 
-  // api() in src/api/client.ts fires this when a request cannot reach the backend at all.
   useEffect(() => {
     const onNetworkToast = (e: Event) => toast((e as CustomEvent<string>).detail)
     window.addEventListener('vc:toast', onNetworkToast)
