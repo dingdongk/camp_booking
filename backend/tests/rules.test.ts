@@ -47,11 +47,11 @@ describe('status changes', () => {
   test('check-in only from the arrival day (Vietnam time)', () => {
     const b = booking('confirmed', '2026-12-10')
     expect(err(() => assertStatusChange(b, 'checked_in', owner, at('2026-12-09T16:00:00Z')))?.code).toBe('not_arrival_day')
-    expect(err(() => assertStatusChange(b, 'checked_in', owner, at('2026-12-09T17:00:00Z')))).toBeNull() // 00:00 on the 10th in VN
+    expect(err(() => assertStatusChange(b, 'checked_in', owner, at('2026-12-09T17:00:00Z')))).toBeNull()
     expect(err(() => assertStatusChange(b, 'arrived', camper, at('2026-12-01T00:00:00Z')))?.code).toBe('not_arrival_day')
   })
   test('camper cancels a confirmed booking only >= 24h before arrival', () => {
-    const b = booking('confirmed', '2026-12-10') // arrival 00:00 VN = 2026-12-09T17:00Z; deadline 2026-12-08T17:00Z
+    const b = booking('confirmed', '2026-12-10')
     expect(err(() => assertStatusChange(b, 'cancelled', camper, at('2026-12-08T16:59:00Z')))).toBeNull()
     expect(err(() => assertStatusChange(b, 'cancelled', camper, at('2026-12-08T17:01:00Z')))?.code).toBe('too_late_to_cancel')
     expect(err(() => assertStatusChange(b, 'cancelled', owner, at('2026-12-09T10:00:00Z')))).toBeNull()

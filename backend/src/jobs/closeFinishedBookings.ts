@@ -38,7 +38,6 @@ async function run() {
   try {
     const n = await withTransaction(closeFinishedBookings)
     console.log(`[close-finished-bookings] closed ${n} booking(s)`)
-    
   } catch (err) {
     console.error('[close-finished-bookings] failed', err)
   }

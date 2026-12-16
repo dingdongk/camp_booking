@@ -1,7 +1,5 @@
 import { httpError } from '../../utils/errors.js'
 
-
-
 export type BookingStatus = 'pending' | 'confirmed' | 'rejected' | 'cancelled' | 'arrived' | 'checked_in' | 'completed'
 export type Actor = { id: string; role: 'camper' | 'owner' | 'admin' } | 'system'
 export type BookingFacts = { status: BookingStatus; camperId: string; ownerId: string; checkIn: string }

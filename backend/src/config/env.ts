@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-try { process.loadEnvFile() } catch { /* no .env file: use real environment */ }
+try { process.loadEnvFile() } catch {}
 
 const schema = z.object({
   PORT: z.coerce.number().default(4000),

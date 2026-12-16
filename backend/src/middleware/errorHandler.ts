@@ -2,7 +2,6 @@ import type { NextFunction, Request, Response } from 'express'
 import { HttpError } from '../utils/errors.js'
 import { log, stackLocations } from '../utils/logger.js'
 
-
 const constraintMessages: Record<string, string> = {
   inventory_within_capacity: 'Not enough places left for the dates you picked.',
   inventory_closed_day_empty: 'This day already has bookings, so it cannot be closed.',
@@ -45,6 +44,21 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
     return res.status(409).json({ error: 'rule_violation', message: constraintMessages[e.constraint] })
   }
   switch (e.code) {
+      case 'P0001':
+        return res.status(409).json({
+          error: 'not_enough_places',
+          message: 'Not enough places left for the dates you picked.',
+        })
+      case 'P0002':
+        return res.status(404).json({
+          error: 'campsite_not_found',
+          message: 'This campsite is unavailable.',
+        })
+      case '22023':
+        return res.status(400).json({
+          error: 'invalid_booking',
+          message: 'Please provide valid booking details.',
+        })
     case '42501':
       return res.status(403).json({ error: 'forbidden', message: 'You do not have permission to do this.' })
     case '23505':

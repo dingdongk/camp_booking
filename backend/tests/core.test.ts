@@ -141,8 +141,8 @@ describe('requireRole + validate + errorHandler', () => {
 describe('daily job timing', () => {
   test('next run is 00:05 Vietnam time', () => {
     const at = (iso: string) => msUntilNextRun(Date.parse(iso)) / 60000
-    expect(at('2026-11-24T16:00:00Z')).toBe(65)     // 23:00 VN -> 00:05 next day
-    expect(at('2026-11-24T17:04:00Z')).toBe(1)      // 00:04 VN
-    expect(at('2026-11-24T17:05:00Z')).toBe(1440)   // exactly 00:05 VN -> tomorrow
+    expect(at('2026-11-24T16:00:00Z')).toBe(65)
+    expect(at('2026-11-24T17:04:00Z')).toBe(1)
+    expect(at('2026-11-24T17:05:00Z')).toBe(1440)
   })
 })

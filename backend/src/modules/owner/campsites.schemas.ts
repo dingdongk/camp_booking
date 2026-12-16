@@ -8,6 +8,12 @@ export const campsiteViewQuery = z.object({ month: z.string().regex(/^\d{4}-\d{2
 
 export const campsiteDayParams = z.object({ id: z.string().uuid(), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) })
 
+export const campsiteReviewParams = z.object({ id: z.string().uuid(), reviewId: z.string().uuid() })
+
+export const ownerReplyBody = z.object({ text: z.string().trim().min(1).max(2000) })
+
+export const ownerFlagBody = z.object({ reason: z.string().trim().min(1).max(2000) })
+
 export const daySettingsBody = z.object({ capacityOverride: z.number().int().min(0).nullable(), isClosed: z.boolean() })
 
 export const CATEGORIES = ['forest_mountain', 'beachfront', 'lakeside', 'glamping', 'family_friendly'] as const
