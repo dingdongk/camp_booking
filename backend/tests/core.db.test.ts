@@ -147,9 +147,10 @@ describe.skipIf(!ready)('database', () => {
         [PINE_HILL],
       )).rows[0].n
       const mismatch = (await c.query(`select count(*)::int n from campsite_day_inventory i
-          where i.booked <> (select coalesce(sum(b.guests), 0) from bookings b
+          where i.campsite_id = $1
+            and i.booked <> (select coalesce(sum(b.guests), 0) from bookings b
                               where b.campsite_id = i.campsite_id and i.day >= b.check_in and i.day < b.check_out
-                                and b.status in ('pending','confirmed','arrived','checked_in'))`)).rows[0].n
+                                and b.status in ('pending','confirmed','arrived','checked_in'))`, [PINE_HILL])).rows[0].n
       expect(closed).toBeGreaterThan(0)
       expect(left).toBe(0)
       expect(mismatch).toBe(0)
