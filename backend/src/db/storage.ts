@@ -12,8 +12,14 @@ function client() {
   return supabase
 }
 
-export async function putFile(bucket: string, path: string, bytes: Buffer, contentType: string) {
-  const { error } = await client().storage.from(bucket).upload(path, bytes, { contentType, upsert: false })
+export async function putFile(
+  bucket: string,
+  path: string,
+  bytes: Buffer,
+  contentType: string,
+  options: { upsert?: boolean; cacheControl?: string } = {},
+) {
+  const { error } = await client().storage.from(bucket).upload(path, bytes, { contentType, upsert: false, ...options })
   if (error) throw error
 }
 

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-const reportStatus = z.enum(['pending', 'info_requested', 'resolved', 'rejected'])
+const reportStatus = z.enum(['pending', 'info_requested', 'resolved', 'rejected', 'withdrawn'])
 const category = z.enum(['inactive', 'overcrowding', 'inaccurate_info', 'other'])
 const listing = z.enum(['draft', 'listed', 'hidden'])
 const openStatus = z.enum(['pending', 'info_requested'])

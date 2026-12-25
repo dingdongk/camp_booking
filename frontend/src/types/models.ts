@@ -99,7 +99,7 @@ export interface Report {
   userId: string
   cat: string
   date: string
-  status: 'pending' | 'info' | 'resolved' | 'rejected'
+  status: 'pending' | 'info' | 'resolved' | 'rejected' | 'withdrawn'
   file: string
   text: string
   reply: string
@@ -126,8 +126,9 @@ export interface VerificationRequest {
 export interface Announcement {
   id: string
   title: string
-  aud: string
+  audience: 'all' | 'campers' | 'owners'
   date: string
+  publishedAt: string | null
   status: 'published' | 'draft'
   body: string
 }

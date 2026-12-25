@@ -3,8 +3,9 @@ import { useLoaderData, useNavigate, useRevalidator, type LoaderFunctionArgs } f
 import { cancelMyBooking, confirmArrival, getBookingDetail } from '../../api/bookings'
 import { ReviewDialog } from '../../components/booking/ReviewDialog'
 import { Timeline } from '../../components/booking/Timeline'
-import { BookingBadge, VerBadge } from '../../components/ui/Badges'
+import { BookingBadge, PublicVerificationMark } from '../../components/ui/Badges'
 import { useFeedback } from '../../components/ui/Feedback'
+import { CampsiteReportDialog } from '../../components/ui/CampsiteReportDialog'
 import { fmtDate, vnd } from '../../utils/format'
 
 export async function loader({ params }: LoaderFunctionArgs) {
@@ -17,6 +18,7 @@ export default function BookingDetailPage() {
   const revalidator = useRevalidator()
   const { notConnected, confirm, toast } = useFeedback()
   const [reviewing, setReviewing] = useState(false)
+  const [reporting, setReporting] = useState(false)
 
   const openSite = () => navigate(`/campsites/${b.siteId}`)
 
@@ -39,12 +41,6 @@ export default function BookingDetailPage() {
       toast(err instanceof Error ? err.message : 'Could not confirm arrival.')
     }
   }
-
-  const actionNote = b.status === 'confirmed'
-    ? `Cancellation is free up to 24 hours before ${fmtDate(b.from)}.`
-    : b.status === 'completed' && !b.reviewed
-      ? 'This stay is completed — you can leave one verified review.'
-      : 'Actions appear as the booking moves through its stages.'
 
   return (
     <div className="wrap">
@@ -107,39 +103,39 @@ export default function BookingDetailPage() {
             </div>
           </div>
 
-          <div className="card pad24" style={{ marginTop: 18 }}>
-            <h3>Available actions</h3>
-            <div className="row" style={{ gap: 10, marginTop: 12 }}>
-              {b.actions.cancel && (
-                <button
-                  className="btn d"
-                  onClick={() => confirm({
+          {(b.actions.cancel || b.actions.review) && (
+            <div className="card pad24" style={{ marginTop: 18 }}>
+              <h3>Manage your booking</h3>
+              <div className="row" style={{ gap: 10, marginTop: 12 }}>
+                {b.actions.cancel && (
+                  <button className="btn d" onClick={() => confirm({
                     title: `Cancel booking ${b.ref}?`,
                     body: `Your stay at ${b.site.name} is cancelled and the places are released.`,
                     ok: 'Cancel booking',
                     danger: true,
                     onConfirm: () => { void handleCancel() },
-                  })}
-                >
-                  Cancel this booking
-                </button>
-              )}
-              {b.actions.review && <button className="btn a" onClick={() => setReviewing(true)}>Write your review</button>}
-              <button className="btn" onClick={openSite}>View campsite</button>
-              <button className="btn g" onClick={notConnected}>Report a problem</button>
+                  })}>Cancel this booking</button>
+                )}
+                {b.actions.review && <button className="btn a" onClick={() => setReviewing(true)}>Write your review</button>}
+              </div>
             </div>
-            <p className="mut" style={{ marginTop: 10 }}>{actionNote}</p>
-          </div>
+          )}
+          <section className="card pad24 booking-support">
+            <div>
+              <h3>Need help with this booking?</h3>
+              <p className="mut">Tell VietCamp about an issue with your stay or the campsite listing.</p>
+            </div>
+            <button type="button" className="btn" onClick={() => setReporting(true)}>Report a problem</button>
+          </section>
         </div>
 
         <aside style={{ flex: '0 0 330px' }}>
           <div className="card" style={{ overflow: 'hidden' }}>
             <div className="ph" style={{ background: b.site.hue, height: 124 }}>
               <span className="pl">{b.site.prov}</span>
-              <div className="tl"><VerBadge ver={b.site.ver} /></div>
             </div>
             <div className="pad24">
-              <h4>{b.site.name}</h4>
+              <h4>{b.site.name} <PublicVerificationMark ver={b.site.ver} /></h4>
               <p className="mut" style={{ marginTop: 4 }}>{b.site.addr} · {b.site.prov}</p>
               <div className="star" style={{ marginTop: 6 }}>★ {b.site.rating.toFixed(1)}</div>
               <div className="hr"></div>
@@ -158,6 +154,9 @@ export default function BookingDetailPage() {
           </div>
         </aside>
       </div>
+      {reporting && (
+        <CampsiteReportDialog campsiteId={b.siteId} campsiteName={b.site.name} bookingRef={b.ref} onClose={() => setReporting(false)} />
+      )}
       {reviewing && (
         <ReviewDialog
           site={b.site.name}

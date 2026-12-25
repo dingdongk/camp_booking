@@ -1,3 +1,5 @@
+import { AdminRowActions } from '../../components/ui/AdminRowActions'
+import { PopupClose } from '../../components/ui/PopupClose'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useLoaderData, useNavigate, useRevalidator, type LoaderFunctionArgs } from 'react-router-dom'
 import {
@@ -14,7 +16,7 @@ export async function loader(args: LoaderFunctionArgs) {
   return { sites: await listAllCampsites() }
 }
 
-const CAMPSITE_TOAST_DURATION_MS = 10_000
+const PAGE_SIZE = 12
 const DEFAULT_FILTERS = { q: '', lst: 'all', ver: 'all' }
 const CATEGORIES = {
   forest_mountain: 'Forest / Mountain',
@@ -76,6 +78,7 @@ export default function AdminCampsitesPage() {
   const revalidator = useRevalidator()
   const { confirm, toast } = useFeedback()
   const [filters, setFilters] = useState(DEFAULT_FILTERS)
+  const [page, setPage] = useState(1)
   const [detail, setDetail] = useState<AdminCampsite | null>(null)
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -96,6 +99,16 @@ export default function AdminCampsitesPage() {
   const query = filters.q.trim().toLowerCase()
   const list = sites.filter((s) => (!query || `${s.name} ${s.owner} ${s.prov}`.toLowerCase().includes(query))
     && (filters.lst === 'all' || s.listing === filters.lst) && (filters.ver === 'all' || s.ver === filters.ver))
+  const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE))
+  const currentPage = Math.min(page, totalPages)
+  const start = (currentPage - 1) * PAGE_SIZE
+  const visible = list.slice(start, start + PAGE_SIZE)
+  const hasFilters = Boolean(query || filters.lst !== 'all' || filters.ver !== 'all')
+
+  function applyFilters(next: typeof DEFAULT_FILTERS) {
+    setFilters(next)
+    setPage(1)
+  }
 
   async function run(operation: () => Promise<void>) {
     if (busy) return
@@ -126,7 +139,7 @@ export default function AdminCampsitesPage() {
         await setAdminCampsiteListing(site.id, listing)
         if (detail?.id === site.id) setDetail({ ...detail, listing })
         await revalidator.revalidate()
-        toast(listing === 'hidden' ? 'Campsite hidden.' : 'Campsite listed.', CAMPSITE_TOAST_DURATION_MS)
+        toast(listing === 'hidden' ? 'Campsite hidden.' : 'Campsite listed.')
       }),
     })
   }
@@ -139,26 +152,46 @@ export default function AdminCampsitesPage() {
         await deleteAdminCampsite(site.id)
         if (detail?.id === site.id) { setDetail(null); setEditing(false) }
         await revalidator.revalidate()
-        toast('Campsite deleted.', CAMPSITE_TOAST_DURATION_MS)
+        toast('Campsite deleted.')
       }),
     })
   }
 
   return (
     <div className="wrap">
-      <div className="sec">
-        <div><h1 style={{ fontSize: 27 }}>Campsite management</h1>
-          <p className="mut" style={{ marginTop: 6 }}>{sites.length} campsites · {sites.filter((s) => s.ver === 'approved').length} approved · {sites.filter((s) => s.listing === 'hidden').length} hidden</p></div>
-        <div className="row mla" style={{ marginLeft: 'auto' }}>
-          <input className="inp" aria-label="Search campsites" type="search" placeholder="Campsite, owner or province" value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} />
-          <select className="inp" aria-label="Listing status" value={filters.lst} onChange={(e) => setFilters({ ...filters, lst: e.target.value })}>
+      <header className="sec admin-directory-heading">
+        <div>
+          <h1>Campsite management</h1>
+          <p className="mut">Search listings and review their visibility and verification.</p>
+        </div>
+      </header>
+      <div className="grid admin-directory-stats">
+        {[
+          ['Total campsites', sites.length],
+          ['Listed', sites.filter((site) => site.listing === 'listed').length],
+          ['Hidden', sites.filter((site) => site.listing === 'hidden').length],
+          ['Pending verification', sites.filter((site) => site.ver === 'pending').length],
+        ].map(([label, count]) => (
+          <div key={label} className="card admin-directory-stat"><span className="mut">{label}</span><strong>{count}</strong></div>
+        ))}
+      </div>
+      <div className="card admin-directory-filters">
+        <label className="fld admin-directory-search">
+          <span className="lbl">Search campsites</span>
+          <input className="inp" type="search" placeholder="Campsite, owner or province" value={filters.q}
+            onChange={(e) => applyFilters({ ...filters, q: e.target.value })} />
+        </label>
+        <label className="fld"><span className="lbl">Listing status</span>
+          <select className="inp" value={filters.lst} onChange={(e) => applyFilters({ ...filters, lst: e.target.value })}>
             <option value="all">All listings</option><option value="listed">Listed</option><option value="draft">Draft</option><option value="hidden">Hidden</option>
           </select>
-          <select className="inp" aria-label="Verification status" value={filters.ver} onChange={(e) => setFilters({ ...filters, ver: e.target.value })}>
-            <option value="all">All verification</option><option value="approved">Approved</option><option value="pending">Pending</option><option value="rejected">Rejected</option><option value="none">Not submitted</option>
+        </label>
+        <label className="fld"><span className="lbl">Verification status</span>
+          <select className="inp" value={filters.ver} onChange={(e) => applyFilters({ ...filters, ver: e.target.value })}>
+            <option value="all">All statuses</option><option value="approved">Approved</option><option value="pending">Pending</option><option value="rejected">Rejected</option><option value="none">Not submitted</option>
           </select>
-          <button className="btn s" onClick={() => setFilters(DEFAULT_FILTERS)}>Clear filters</button>
-        </div>
+        </label>
+        <button type="button" className="btn s" disabled={!hasFilters} onClick={() => applyFilters(DEFAULT_FILTERS)}>Clear filters</button>
       </div>
       {!detail && error && <p className="ermsg" role="alert">{error}</p>}
       {detail && (
@@ -168,14 +201,14 @@ export default function AdminCampsitesPage() {
         }}>
           <div className="admin-dialog-header">
             <h3 id="campsite-dialog-title">{editing ? `Edit ${detail.name}` : detail.name}</h3>
-            <button type="button" className="admin-dialog-close" aria-label="Close campsite details" disabled={busy} onClick={closeDetail}><span aria-hidden="true">×</span></button>
+            <PopupClose label="Close campsite details" disabled={busy} onClick={closeDetail} />
           </div>
           {error && <p className="ermsg" role="alert">{error}</p>}
           {editing ? <CampsiteEditor key={detail.id} site={detail} busy={busy} onCancel={() => setEditing(false)} onSave={(fields) => void run(async () => {
             await editAdminCampsite(detail.id, fields)
             closeDetail()
             await revalidator.revalidate()
-            toast('Campsite updated.', CAMPSITE_TOAST_DURATION_MS)
+            toast('Campsite updated.')
           })} /> : (
             <>
               <div className="kv">
@@ -194,30 +227,65 @@ export default function AdminCampsitesPage() {
           )}
         </dialog>
       )}
-      {list.length ? (
-        <div className="tw">
-          <table className="tbl">
-            <thead><tr><th>Campsite</th><th>Owner</th><th>Location</th><th>Price</th><th>Capacity</th><th>Listing</th><th>Verification</th><th>Actions</th></tr></thead>
-            <tbody>
-              {list.map((s) => (
-                <tr key={s.id}>
-                  <td><b>{s.name}</b><div className="mut">★ {s.rating.toFixed(1)} · {s.nrev} reviews</div></td>
-                  <td>{s.owner}</td><td>{s.prov}<div className="mut">{s.addr}</div></td>
-                  <td>{vnd(s.price)}</td><td>{s.cap}</td>
-                  <td><ListingBadge listing={s.listing} /></td><td><VerBadge ver={s.ver} /></td>
-                  <td><div className="ac">
-                    <button className="btn s" disabled={busy} onClick={() => openDetail(s)}>View</button>
-                    <button className="btn s" disabled={busy} onClick={() => openDetail(s, true)}>Edit</button>
-                    <button className="btn s" disabled={busy} onClick={() => confirmListing(s)}>{s.listing === 'listed' ? 'Hide' : 'List'}</button>
-                    <button className="btn s" onClick={() => navigate('/admin/verification')}>Verification</button>
-                    <button className="btn d s" disabled={busy || s.hasBookings} title={s.hasBookings ? 'Booking history exists. Hide the listing instead.' : undefined} onClick={() => confirmDelete(s)}>Delete</button>
-                  </div></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <section className="card admin-directory-results" aria-label="Campsite listings">
+        <div className="admin-directory-results-heading">
+          <h2>Listings</h2>
+          <span className="mut" aria-live="polite">{list.length} of {sites.length} campsites</span>
         </div>
-      ) : <div className="card empty"><span className="ic">⛺</span><h3>{sites.length ? 'No campsite matches these filters' : 'No campsites yet'}</h3></div>}
+        {list.length > 0 ? (
+          <>
+            <div className="admin-directory-table-scroll" tabIndex={0} role="region" aria-label="Campsite listings table">
+              <table className="tbl admin-directory-table">
+                <thead><tr><th scope="col">Campsite</th><th scope="col">Owner</th><th scope="col">Nightly rate</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+                <tbody>
+                  {visible.map((site) => (
+                    <tr key={site.id}>
+                      <td>
+                        <strong>{site.name}</strong>
+                        <div className="mut">{[site.addr, site.prov].filter(Boolean).join(' · ')}</div>
+                        <div className="mut">★ {site.rating.toFixed(1)} · {site.nrev} {site.nrev === 1 ? 'review' : 'reviews'}</div>
+                      </td>
+                      <td>{site.owner}</td>
+                      <td><strong>{vnd(site.price)}</strong><div className="mut">Up to {site.cap} guests</div></td>
+                      <td>
+                        <div className="admin-directory-status"><ListingBadge listing={site.listing} /><VerBadge ver={site.ver} /></div>
+                      </td>
+                      <td>
+                        <div className="admin-row-actions">
+                          <button className="btn s" disabled={busy} onClick={() => openDetail(site)}>View</button>
+                          <AdminRowActions name={site.name}>
+                            <button type="button" disabled={busy} onClick={() => openDetail(site, true)}>Edit campsite</button>
+                            <button type="button" disabled={busy} onClick={() => confirmListing(site)}>{site.listing === 'listed' ? 'Hide listing' : 'List campsite'}</button>
+                            <button type="button" onClick={() => navigate('/admin/verification')}>Verification</button>
+                            <button type="button" className="admin-action-danger" disabled={busy || site.hasBookings}
+                              title={site.hasBookings ? 'Booking history exists. Hide the listing instead.' : undefined}
+                              onClick={() => confirmDelete(site)}>Delete campsite</button>
+                          </AdminRowActions>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {totalPages > 1 && (
+              <div className="admin-directory-pagination">
+                <span className="mut">Showing {start + 1}–{start + visible.length} of {list.length}</span>
+                <div className="row" style={{ gap: 8 }}>
+                  <button type="button" className="btn s" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Previous</button>
+                  <span className="mut">Page {currentPage} of {totalPages}</span>
+                  <button type="button" className="btn s" disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)}>Next</button>
+                </div>
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="empty">
+            <h3>{sites.length ? 'No campsites match your filters' : 'No campsites yet'}</h3>
+            {hasFilters && <button type="button" className="btn s" onClick={() => applyFilters(DEFAULT_FILTERS)}>Clear filters</button>}
+          </div>
+        )}
+      </section>
     </div>
   )
 }

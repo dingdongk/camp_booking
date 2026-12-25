@@ -38,6 +38,7 @@ import * as AdminVerification from './pages/admin/VerificationPage'
 import * as Reports from './pages/admin/ReportsPage'
 import * as ReviewModeration from './pages/admin/ReviewModerationPage'
 import * as Announcements from './pages/admin/AnnouncementsPage'
+import * as AnnouncementFeed from './pages/public/AnnouncementFeedPage'
 
 type PageModule = { default: ComponentType; loader?: LoaderFunction }
 
@@ -73,6 +74,7 @@ export const routes: RouteObject[] = [
           page('me/favorites', Favorites),
           page('me/reviews', MyReviews),
           page('me/reports', MyReports),
+          page('me/announcements', AnnouncementFeed),
           page('me/profile', CamperProfile),
         ],
       },
@@ -93,6 +95,7 @@ export const routes: RouteObject[] = [
           page('check-in', CheckIn),
           page('verification', OwnerVerification),
           page('profile', OwnerProfile),
+          page('announcements', AnnouncementFeed),
         ],
       },
       {

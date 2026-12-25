@@ -1,4 +1,4 @@
-import type { Announcement, ListingStatus, Review, UserRole, VerificationRequest, VerificationStatus } from '../types/models'
+import type { ListingStatus, Review, UserRole, VerificationRequest, VerificationStatus } from '../types/models'
 import { api } from './client'
 
 type AdminDashboard = {
@@ -131,7 +131,7 @@ export type AdminReport = {
   reporterEmail: string
   category: 'inactive' | 'overcrowding' | 'inaccurate_info' | 'other'
   date: string
-  status: 'pending' | 'info_requested' | 'resolved' | 'rejected'
+  status: 'pending' | 'info_requested' | 'resolved' | 'rejected' | 'withdrawn'
   evidencePath: string | null
   text: string
   reply: string | null
@@ -171,8 +171,4 @@ export function listReviews(): Promise<AdminReview[]> {
 
 export function moderateAdminReview(review: Pick<AdminReview, 'id' | 'version'>, action: AdminReviewAction): Promise<void> {
   return api(`/admin/reviews/${review.id}`, { method: 'PATCH', body: JSON.stringify({ version: review.version, action }) })
-}
-
-export async function listAnnouncements(): Promise<Announcement[]> {
-  return []
 }

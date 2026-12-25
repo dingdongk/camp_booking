@@ -1,6 +1,6 @@
 import { useLoaderData, useNavigate, useRevalidator } from 'react-router-dom'
 import { listFavorites, removeFavorite } from '../../api/community'
-import { VerBadge } from '../../components/ui/Badges'
+import { PublicVerificationMark } from '../../components/ui/Badges'
 import { useFeedback } from '../../components/ui/Feedback'
 import { vnd } from '../../utils/format'
 
@@ -35,12 +35,11 @@ export default function FavoritesPage() {
           {favorites.map((c) => (
             <div key={c.id} className="sc">
               <div className="ph" style={{ background: c.hue }}>
-                <div className="tl"><VerBadge ver={c.ver} /></div>
                 <div className="tr"><button className="fav on" onClick={() => void handleRemove(c.id)} aria-label="Remove from favorites">♥</button></div>
                 <span className="pl">{c.prov}</span>
               </div>
               <div className="bd">
-                <div className="nmr"><span className="nm">{c.name}</span><span className="star mla" style={{ marginLeft: 'auto' }}>★ {c.rating.toFixed(1)}</span></div>
+                <div className="nmr"><span className="nm">{c.name} <PublicVerificationMark ver={c.ver} /></span><span className="star mla" style={{ marginLeft: 'auto' }}>★ {c.rating.toFixed(1)}</span></div>
                 <div className="mut">{c.addr}</div>
                 <div className="pr"><b>{vnd(c.price)}</b><span className="mut">/ night</span></div>
                 <div className="row" style={{ gap: 8 }}>

@@ -338,7 +338,7 @@ tags: [
           userId: { type: 'string', format: 'uuid' },
           cat: { type: 'string', description: 'Human-readable report category label.' },
           date: { type: 'string', format: 'date-time' },
-          status: { type: 'string', enum: ['pending', 'info', 'resolved', 'rejected'] },
+          status: { type: 'string', enum: ['pending', 'info', 'resolved', 'rejected', 'withdrawn'] },
           file: { type: 'string', description: 'Attached evidence file name, or "None".' },
           text: { type: 'string' },
           reply: { type: 'string' },
@@ -856,6 +856,15 @@ tags: [
         },
       },
     },
+    '/api/v1/me/reports/{id}/withdraw': {
+      patch: {
+        tags: ['Reports'],
+        summary: 'Withdraw your pending campsite report',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string', format: 'uuid' } }],
+        responses: { 204: { description: 'Report withdrawn' }, 400: errorResponse, 401: errorResponse, 403: errorResponse, 404: errorResponse, 409: errorResponse },
+      },
+    },
     '/api/v1/me/favorites/ids': {
       get: {
         tags: ['Favorites'],
@@ -929,7 +938,7 @@ tags: [
           { name: 'minRating', in: 'query', schema: { type: 'number' } },
           { name: 'minCapacity', in: 'query', schema: { type: 'integer' } },
           { name: 'category', in: 'query', schema: { type: 'string', enum: ['forest_mountain', 'beachfront', 'lakeside', 'glamping', 'family_friendly'] } },
-          { name: 'verification', in: 'query', schema: { type: 'string', enum: ['approved', 'pending', 'rejected', 'none'] } },
+          { name: 'verification', in: 'query', schema: { type: 'string', enum: ['approved', 'unverified', 'pending', 'rejected', 'none'] } },
           {
             name: 'facilities',
             in: 'query',
@@ -979,7 +988,7 @@ tags: [
                   properties: {
                     featured: { type: 'array', items: { $ref: '#/components/schemas/CampsiteSummary' } },
                     recommended: { type: 'array', items: { $ref: '#/components/schemas/CampsiteSummary' } },
-                    destinations: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, count: { type: 'integer' } } } },
+                    destinations: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, count: { type: 'integer' }, photoUrl: { type: 'string', nullable: true }, photoUrls: { type: 'array', items: { type: 'string' } } } } },
                     testimonials: { type: 'array', items: { type: 'object' } },
                   },
                 },

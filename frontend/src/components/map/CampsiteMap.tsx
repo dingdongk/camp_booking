@@ -63,11 +63,7 @@ export function SearchMap({
           pathOptions={{
             color: '#FFFDF8',
             weight: 2,
-            fillColor: p.ver === 'approved'
-              ? '#17703F'
-              : p.ver === 'none'
-                ? '#6B7A72'
-                : '#8F4F12',
+            fillColor: p.ver === 'approved' ? '#17703F' : '#6B7A72',
             fillOpacity: 1,
           }}
           eventHandlers={{ click: () => onSelect(p.id) }}

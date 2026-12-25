@@ -6,6 +6,7 @@ export interface SessionUser {
   role: 'camper' | 'owner' | 'admin'
   status: 'active' | 'suspended'
   fullName: string
+  avatarUrl?: string | null
 }
 
 type State = { accessToken: string; user: SessionUser } | null
@@ -31,6 +32,14 @@ function getSnapshot(): State {
 
 export function useSession(): SessionUser | null {
   return useSyncExternalStore(subscribe, getSnapshot)?.user ?? null
+}
+
+export function updateSessionName(fullName: string) {
+  if (state) setState({ ...state, user: { ...state.user, fullName } })
+}
+
+export function updateSessionAvatar(userId: string, avatarUrl: string) {
+  if (state?.user.id === userId) setState({ ...state, user: { ...state.user, avatarUrl } })
 }
 
 export function getAccessToken(): string | null {

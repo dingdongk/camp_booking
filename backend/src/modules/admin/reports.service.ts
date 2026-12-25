@@ -4,7 +4,7 @@ import { httpError } from '../../utils/errors.js'
 import type { AdminReport, AdminReportAction } from './reports.schemas.js'
 
 type ReportRow = Omit<AdminReport, 'date'> & { date: Date }
-type NotifiableReport = { reporter_id: string; ref: string }
+type NotifiableReport = { reporter_id: string; ref: string; status: AdminReport['status'] }
 
 export async function listAdminReports(): Promise<AdminReport[]> {
   const { rows } = await pool.query<ReportRow>(`
@@ -38,9 +38,10 @@ export async function handleAdminReport(adminId: string, id: string, input: Admi
          where id = (select campsite_id from reports where id = $1) and listing_status = 'listed'
       `, [id])
       const { rows: [current] } = await client.query<NotifiableReport>(
-        'select reporter_id, ref from reports where id = $1 for update', [id],
+        'select reporter_id, ref, status from reports where id = $1 for update', [id],
       )
       if (!current) throw httpError(404, 'not_found', 'Report not found.')
+      if (current.status === 'withdrawn') throw httpError(409, 'report_changed', 'This report has been withdrawn.')
       if (!rowCount) throw httpError(409, 'listing_not_public', 'This campsite listing is no longer public.')
       report = current
       title = 'Reported campsite listing hidden'
@@ -50,7 +51,7 @@ export async function handleAdminReport(adminId: string, id: string, input: Admi
       const { rows: [updated] } = await client.query<NotifiableReport>(`
         update reports set status = $2, admin_reply = $3, handled_by = $4
          where id = $1 and status = $5
-         returning reporter_id, ref
+         returning reporter_id, ref, status
       `, [id, decision.status, input.note || null, adminId, input.expectedStatus])
       if (!updated) {
         const { rowCount } = await client.query('select 1 from reports where id = $1', [id])

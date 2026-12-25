@@ -1,27 +1,19 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useLoaderData, useNavigate, useRevalidator, useSearchParams, type LoaderFunctionArgs } from 'react-router-dom'
 import { DEFAULT_SEARCH, getCampsiteDetail, getOwnerCampsiteView } from '../../api/campsites'
-import { createReport, getFavoriteIds } from '../../api/community'
+import { getFavoriteIds } from '../../api/community'
+import { CampsiteReportDialog } from '../../components/ui/CampsiteReportDialog'
 import { flagReview, replyToReview } from '../../api/owner'
 import { useSession } from '../../auth/session'
 import { CampsiteCard, FavButton } from '../../components/campsite/CampsiteCard'
 import { SiteMap } from '../../components/map/CampsiteMap'
-import { VerBadge } from '../../components/ui/Badges'
+import { PublicVerificationMark, VerBadge } from '../../components/ui/Badges'
 import { useFeedback } from '../../components/ui/Feedback'
 import { WEEKDAYS, currentMonth, fmtDate, initials, leadingBlanks, monthTitle, nightsBetween, shiftMonth, vnd } from '../../utils/format'
 import { VER } from '../../utils/labels'
 
 const STAY_HUES = ['#2F5D3A', '#6B5A38', '#24596B']
 const photoStyle = (url: string) => ({ backgroundImage: `url(${url})`, backgroundSize: 'cover', backgroundPosition: 'center' }) as const
-
-function readAsBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve((reader.result as string).split(',')[1] ?? '')
-    reader.onerror = () => reject(new Error('Could not read this file.'))
-    reader.readAsDataURL(file)
-  })
-}
 
 export async function loader({ params, request }: LoaderFunctionArgs) {
   const month = new URL(request.url).searchParams.get('month') ?? currentMonth()
@@ -43,15 +35,12 @@ export default function CampsiteDetailPage() {
   const { toast } = useFeedback()
   const isOwnerView = useSession()?.role === 'owner'
   const [dates, setDates] = useState(DEFAULT_SEARCH)
-  const [report, setReport] = useState({ open: false, cat: '', text: '' })
+  const [reporting, setReporting] = useState(false)
   const [slide, setSlide] = useState(0)
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({})
   const [replyBusy, setReplyBusy] = useState<string | null>(null)
   const [reportDrafts, setReportDrafts] = useState<Record<string, string>>({})
   const [reportBusy, setReportBusy] = useState<string | null>(null)
-  const [siteReportFile, setSiteReportFile] = useState<{ fileName: string; data: string } | null>(null)
-  const [siteReportBusy, setSiteReportBusy] = useState(false)
-  const siteReportFileInputRef = useRef<HTMLInputElement>(null)
 
   async function handleReply(reviewId: string) {
     const text = (replyDrafts[reviewId] ?? '').trim()
@@ -80,31 +69,6 @@ export default function CampsiteDetailPage() {
       toast(err instanceof Error ? err.message : 'Could not submit your report.')
     } finally {
       setReportBusy(null)
-    }
-  }
-
-  async function handleSiteReportFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
-    if (file.size > 10 * 1024 * 1024) {
-      toast('File is larger than the 10 MB limit.')
-      return
-    }
-    setSiteReportFile({ fileName: file.name, data: await readAsBase64(file) })
-  }
-
-  async function handleSiteReport() {
-    if (!report.cat || !report.text.trim()) return
-    setSiteReportBusy(true)
-    try {
-      await createReport(s.id, report.cat, report.text.trim(), siteReportFile ?? undefined)
-      toast('Report submitted.')
-      setReport({ open: false, cat: '', text: '' })
-      setSiteReportFile(null)
-    } catch (err) {
-      toast(err instanceof Error ? err.message : 'Could not submit your report.')
-    } finally {
-      setSiteReportBusy(false)
     }
   }
 
@@ -139,11 +103,11 @@ export default function CampsiteDetailPage() {
       <div className="sec" style={{ margin: '8px 0 14px' }}>
         <div>
           <div className="row" style={{ gap: 9 }}>
-            <VerBadge ver={s.ver} />
+            {isOwnerView && <VerBadge ver={s.ver} />}
             <span className="bg mu">{s.cat}</span>
             <span className="bg in">Up to {s.cap} guests</span>
           </div>
-          <h1 style={{ marginTop: 10 }}>{s.name}</h1>
+          <h1 style={{ marginTop: 10 }}>{s.name} {!isOwnerView && <PublicVerificationMark ver={s.ver} />}</h1>
           <div className="row" style={{ gap: 16, marginTop: 8 }}>
             <span className="star">★ {s.rating.toFixed(1)} <span className="mut">({s.nrev} reviews)</span></span>
             <span className="mut">{s.addr}, {s.prov}</span>
@@ -155,7 +119,7 @@ export default function CampsiteDetailPage() {
           <button className="btn p s" onClick={book} disabled={isOwnerView}>Request to book</button>
         </div>
       </div>
-      <div className="ph" style={{ height: 288, borderRadius: 12, margin: '10px 0 22px', ...(gallery[slide] ? photoStyle(gallery[slide].url) : { background: s.hue }) }}>
+      <div className={gallery[slide] ? 'ph has-photo' : 'ph'} style={{ height: 288, borderRadius: 12, margin: '10px 0 22px', ...(gallery[slide] ? photoStyle(gallery[slide].url) : { background: s.hue }) }}>
         <span className="pl">{s.name}{gallery.length > 1 ? ` — ${slide + 1}/${gallery.length}` : ' — main view'}</span>
         {gallery.length > 1 && (
           <>
@@ -358,10 +322,10 @@ export default function CampsiteDetailPage() {
             <div className="kv" style={{ marginTop: 14 }}>
               <span className="k">Campsites listed</span><span>{owner.siteCount}</span>
               <span className="k">Response</span><span>Usually within 6 hours</span>
-              <span className="k">Verification</span><span>{VER[s.ver][1]}</span>
+              {isOwnerView && <><span className="k">Verification</span><span>{VER[s.ver][1]}</span></>}
             </div>
             <div className="hr"></div>
-            <button className="btn w" onClick={() => setReport({ open: true, cat: '', text: '' })}>Report this listing</button>
+            <button className="btn w" onClick={() => setReporting(true)}>Report this listing</button>
             <p className="mut" style={{ marginTop: 9 }}>Inactive campsite, overcrowding or inaccurate information? Tell an administrator.</p>
           </div>
         </aside>
@@ -374,40 +338,7 @@ export default function CampsiteDetailPage() {
         {similar.map((c) => <CampsiteCard key={c.id} site={c} variant="compact" photoHeight={132} fav={favorites.includes(c.id)} />)}
       </div>
 
-      {report.open && (
-        <div className="ovl">
-          <div className="mod">
-            <div className="sec"><h3>Report this listing</h3><button className="btn g s mla" style={{ marginLeft: 'auto' }} onClick={() => setReport({ ...report, open: false })}>Close</button></div>
-            <p className="mut">{s.name}</p>
-            <div className="col" style={{ gap: 14, marginTop: 16 }}>
-              <div className="fld"><span className="lbl">Report category *</span>
-                <select className="inp" value={report.cat} onChange={(e) => setReport({ ...report, cat: e.target.value })}>
-                  <option value="">Select a category</option>
-                  <option value="inactive">Inactive campsite</option>
-                  <option value="overcrowding">Overcrowding</option>
-                  <option value="inaccurate_info">Inaccurate information</option>
-                  <option value="other">Other</option>
-                </select>
-              </div>
-              <div className="fld"><span className="lbl">What happened? *</span>
-                <textarea className="inp" placeholder="Describe what you found, with dates if possible." value={report.text} onChange={(e) => setReport({ ...report, text: e.target.value })}></textarea>
-              </div>
-              <div className="fld"><span className="lbl">Evidence (optional)</span>
-                <div className="up">
-                  <b>Attach a photo or document</b><span className="mut">PNG, JPG or PDF up to 10 MB</span>
-                  <input ref={siteReportFileInputRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" style={{ display: 'none' }} onChange={(e) => void handleSiteReportFile(e)} />
-                  <button className="btn s" onClick={() => siteReportFileInputRef.current?.click()}>Choose file</button>
-                  <span className="mut">{siteReportFile ? siteReportFile.fileName : 'No file chosen'}</span>
-                </div>
-              </div>
-              <div className="row" style={{ justifyContent: 'flex-end' }}>
-                <button className="btn" onClick={() => { setReport({ ...report, open: false }); setSiteReportFile(null) }}>Cancel</button>
-                <button className="btn p" disabled={siteReportBusy || !report.cat || !report.text.trim()} onClick={() => void handleSiteReport()}>Submit report</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {reporting && <CampsiteReportDialog campsiteId={s.id} campsiteName={s.name} onClose={() => setReporting(false)} />}
     </div>
   )
 }

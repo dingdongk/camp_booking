@@ -1,5 +1,6 @@
 import { pool } from '../../db/pool.js'
 import { asUser } from '../../db/tx.js'
+import { notifyBooking, type BookingNotice } from '../bookings/notifications.js'
 import { httpError } from '../../utils/errors.js'
 import { release } from '../bookings/capacity.js'
 import { HOLDS_CAPACITY, TIMESTAMP_COLUMN, assertStatusChange, nightsBetween, vnToday, type BookingStatus } from '../bookings/rules.js'
@@ -188,6 +189,9 @@ export async function getBookingDetail(ownerId: string, id: string) {
 }
 
 async function changeStatus(ownerId: string, id: string, to: BookingStatus, reason?: string): Promise<void> {
+  const notice: BookingNotice | undefined = to === 'confirmed' || to === 'rejected'
+    ? to
+    : to === 'cancelled' ? 'ownerCancelled' : undefined
   await asUser(ownerId, async (client) => {
     const { rows } = await client.query<{
       campsite_id: string
@@ -228,7 +232,7 @@ async function changeStatus(ownerId: string, id: string, to: BookingStatus, reas
     if (HOLDS_CAPACITY.has(row.status) && !HOLDS_CAPACITY.has(to)) {
       await release(client, row.campsite_id, row.check_in, row.check_out, row.guests)
     }
-  })
+  }, notice ? (client) => notifyBooking(client, id, notice, reason) : undefined)
 }
 
 export async function getCheckinDesk(ownerId: string, date?: string) {

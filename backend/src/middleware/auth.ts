@@ -3,20 +3,32 @@ import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose'
 import { env } from '../config/env.js'
 import { pool } from '../db/pool.js'
 import { httpError } from '../utils/errors.js'
+import { AVATAR_BUCKET, camperAvatarUrl } from '../modules/profile/avatar.js'
 
 type Role = 'camper' | 'owner' | 'admin'
 type Status = 'active' | 'suspended'
-export type Profile = { id: string; role: Role; status: Status; fullName: string }
+export type Profile = { id: string; role: Role; status: Status; fullName: string; avatarUrl?: string | null }
 
 const jwks: JWTVerifyGetKey | null = env.SUPABASE_JWKS_URL ? createRemoteJWKSet(new URL(env.SUPABASE_JWKS_URL)) : null
 
 export async function loadProfile(userId: string): Promise<Profile | null> {
-  const { rows } = await pool.query<{ role: Role; status: Status; full_name: string }>(
-    'select role, status, full_name from profiles where id = $1',
-    [userId],
+  const { rows } = await pool.query<{ role: Role; status: Status; full_name: string; avatar_updated_at: Date | null }>(
+    `select p.role, p.status, p.full_name, avatar.updated_at as avatar_updated_at
+       from profiles p
+       left join storage.objects avatar on p.role = 'camper' and avatar.bucket_id = $2
+            and avatar.name = p.id::text || '/camper-avatar'
+      where p.id = $1`,
+    [userId, AVATAR_BUCKET],
   )
   const profile = rows[0]
-  return profile ? { id: userId, role: profile.role, status: profile.status, fullName: profile.full_name } : null
+  if (!profile) return null
+  return {
+    id: userId,
+    role: profile.role,
+    status: profile.status,
+    fullName: profile.full_name,
+    avatarUrl: profile.avatar_updated_at ? camperAvatarUrl(userId, profile.avatar_updated_at) : null,
+  }
 }
 
 export async function auth(req: Request, _res: Response, next: NextFunction) {

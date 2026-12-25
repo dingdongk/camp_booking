@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useLoaderData, useNavigate, type LoaderFunctionArgs } from 'react-router-dom'
 import { createMyBooking, getBookingDraft } from '../../api/bookings'
-import { VerBadge } from '../../components/ui/Badges'
+import { PublicVerificationMark } from '../../components/ui/Badges'
 import { useFeedback } from '../../components/ui/Feedback'
 import { fmtDate, nightsBetween, vnd } from '../../utils/format'
 import { DEFAULT_SEARCH } from '../../api/campsites'
@@ -133,9 +133,9 @@ export default function BookingPage() {
         </div>
         <aside style={{ flex: '0 0 330px' }}>
           <div className="card" style={{ overflow: 'hidden' }}>
-            <div className="ph" style={{ background: s.hue, height: 120 }}><span className="pl">{s.prov}</span><div className="tl"><VerBadge ver={s.ver} /></div></div>
+            <div className="ph" style={{ background: s.hue, height: 120 }}><span className="pl">{s.prov}</span></div>
             <div className="pad24">
-              <h4>{s.name}</h4>
+              <h4>{s.name} <PublicVerificationMark ver={s.ver} /></h4>
               <p className="mut" style={{ marginTop: 4 }}>{s.addr}</p>
               <div className="star" style={{ marginTop: 6 }}>★ {s.rating.toFixed(1)} <span className="mut">({s.nrev} reviews)</span></div>
               <div className="hr"></div>

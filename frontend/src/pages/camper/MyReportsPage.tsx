@@ -1,5 +1,6 @@
-import { useLoaderData, useNavigate } from 'react-router-dom'
-import { listMyReports } from '../../api/community'
+import { useState } from 'react'
+import { useLoaderData, useNavigate, useRevalidator } from 'react-router-dom'
+import { listMyReports, withdrawMyReport } from '../../api/community'
 import { useFeedback } from '../../components/ui/Feedback'
 import type { Report } from '../../types/models'
 import { fmtDate } from '../../utils/format'
@@ -9,14 +10,31 @@ export async function loader() {
 }
 
 const STATUS: Record<Report['status'], [string, string]> = {
-  pending: ['bg wa', 'Pending review'], info: ['bg in', 'More information needed'], resolved: ['bg ok', 'Resolved'], rejected: ['bg er', 'Rejected'],
+  pending: ['bg wa', 'Pending review'], info: ['bg in', 'More information needed'], resolved: ['bg ok', 'Resolved'], rejected: ['bg er', 'Rejected'], withdrawn: ['bg mu', 'Withdrawn'],
 }
 
 export default function MyReportsPage() {
   const { reports } = useLoaderData<typeof loader>()
   const navigate = useNavigate()
-  const { confirm } = useFeedback()
-  const open = reports.filter((r) => r.status === 'pending').length
+  const { confirm, toast } = useFeedback()
+  const revalidator = useRevalidator()
+  const [withdrawing, setWithdrawing] = useState<string | null>(null)
+  const open = reports.filter((r) => r.status === 'pending' || r.status === 'info').length
+
+  async function withdraw(id: string) {
+    if (withdrawing) return
+    setWithdrawing(id)
+    try {
+      await withdrawMyReport(id)
+      await revalidator.revalidate()
+      toast('Report withdrawn.')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not withdraw the report.')
+      await revalidator.revalidate()
+    } finally {
+      setWithdrawing(null)
+    }
+  }
 
   return (
     <div className="wrap">
@@ -38,7 +56,13 @@ export default function MyReportsPage() {
               <div className="row" style={{ marginTop: 12, gap: 9 }}>
                 <button className="btn s" onClick={() => navigate(`/campsites/${r.siteId}`)}>View campsite</button>
                 {r.status === 'pending' && (
-                  <button className="btn d s" onClick={() => confirm({ title: `Withdraw report ${r.ref}?`, body: 'The administrators will stop reviewing it.', ok: 'Withdraw', danger: true })}>Withdraw report</button>
+                  <button className="btn d s" disabled={Boolean(withdrawing)} onClick={() => confirm({
+                    title: `Withdraw report ${r.ref}?`,
+                    body: 'This closes the report and keeps it in your report history.',
+                    ok: 'Withdraw',
+                    danger: true,
+                    onConfirm: () => void withdraw(r.id),
+                  })}>{withdrawing === r.id ? 'Withdrawing…' : 'Withdraw report'}</button>
                 )}
               </div>
             </div>

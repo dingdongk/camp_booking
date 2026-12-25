@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { AdminRowActions } from '../../components/ui/AdminRowActions'
+import { AdminDetailDialog } from '../../components/ui/AdminDetailDialog'
+import { useState } from 'react'
 import { useLoaderData, useRevalidator, type LoaderFunctionArgs } from 'react-router-dom'
 import { listReviews, moderateAdminReview, type AdminReview, type AdminReviewAction } from '../../api/admin'
 import { ApiError } from '../../api/client'
@@ -48,21 +50,10 @@ export default function ReviewModerationPage() {
   const [selId, setSelId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const dialog = useRef<HTMLDialogElement>(null)
   const selected = reviews.find((review) => review.id === selId)
-  const isOpen = selected !== undefined
   const query = q.trim().toLowerCase()
   const list = reviews.filter((review) => inTab(review, tab)
     && (!query || `${review.siteName} ${review.author} ${review.email} ${review.bookingRef}`.toLowerCase().includes(query)))
-
-  useEffect(() => {
-    if (isOpen && dialog.current && !dialog.current.open) dialog.current.showModal()
-  }, [isOpen])
-
-  function closeDetails() {
-    dialog.current?.close()
-    setSelId(null)
-  }
 
   async function save(review: AdminReview, action: AdminReviewAction) {
     if (busy) return
@@ -71,7 +62,7 @@ export default function ReviewModerationPage() {
     try {
       await moderateAdminReview(review, action)
       await revalidator.revalidate()
-      toast(MODERATION[action].message, 10_000)
+      toast(MODERATION[action].message)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not update this review.')
       if (err instanceof ApiError && err.status === 409) await revalidator.revalidate()
@@ -81,7 +72,7 @@ export default function ReviewModerationPage() {
   }
 
   function confirmAction(review: AdminReview, action: AdminReviewAction) {
-    closeDetails()
+    setSelId(null)
     const { title, body, ok, danger } = MODERATION[action]
     confirm({ title, body, ok, danger, onConfirm: () => void save(review, action) })
   }
@@ -99,30 +90,49 @@ export default function ReviewModerationPage() {
         {TABS.map(([key, label]) => <button key={key} className={tab === key ? 'on' : ''} onClick={() => setTab(key)}>{label} ({reviews.filter((r) => inTab(r, key)).length})</button>)}
       </div>
       {error && <p className="ermsg" role="alert">{error}</p>}
-      {list.length ? (
-        <div className="tw" role="region" aria-label="Reviews" tabIndex={0}>
-          <table className="tbl">
-            <thead><tr><th scope="col">Campsite</th><th scope="col">Reviewer</th><th scope="col">Rating</th><th scope="col">Review</th><th scope="col">Date</th><th scope="col">Verified</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
-            <tbody>{list.map((r) => (
-              <tr key={r.id}>
-                <td><b>{r.siteName}</b><div className="mut">{r.prov}</div></td>
-                <td>{r.author}<div className="mut">{r.email}</div></td>
-                <td><span className="star">★ {r.rating.toFixed(1)}</span><div className="mut">C {r.clean} · I {r.infra}</div></td>
-                <td style={{ maxWidth: 320, overflowWrap: 'anywhere' }}>{r.text.length > 110 ? `${r.text.slice(0, 110)}…` : r.text}</td>
-                <td><time dateTime={r.date}>{fmtDate(r.date)}</time></td>
-                <td><VerifiedBadge review={r} /></td>
-                <td><StatusBadge review={r} /></td>
-                <td><div className="ac">
-                  <button className="btn s" disabled={busy} onClick={() => { setError(''); setSelId(r.id) }}>Details</button>
-                  {r.status === 'visible'
-                    ? <button className="btn d s" disabled={busy} onClick={() => confirmAction(r, 'hide')}>Hide</button>
-                    : <button className="btn p s" disabled={busy} onClick={() => confirmAction(r, 'restore')}>Restore</button>}
-                </div></td>
-              </tr>
-            ))}</tbody>
-          </table>
+      <section className="card admin-directory-results" aria-label="Review listings">
+        <div className="admin-directory-results-heading">
+          <h2>Listings</h2>
+          <span className="mut" aria-live="polite">{list.length} of {reviews.length} {reviews.length === 1 ? 'review' : 'reviews'}</span>
         </div>
-      ) : <div className="card empty"><h3>No reviews match these filters</h3>{q && <button className="btn" onClick={() => setQ('')}>Clear search</button>}</div>}
+        {list.length > 0 ? (
+          <div className="admin-directory-table-scroll" tabIndex={0} role="region" aria-label="Review listings table">
+            <table className="tbl admin-directory-table">
+              <thead>
+                <tr><th scope="col">Campsite</th><th scope="col">Reviewer</th><th scope="col">Rating</th><th scope="col">Date</th><th scope="col">Status</th><th scope="col">Actions</th></tr>
+              </thead>
+              <tbody>
+                {list.map((review) => (
+                  <tr key={review.id}>
+                    <td>
+                      <strong>{review.siteName}</strong>
+                      <div className="mut">{review.prov}</div>
+                      {review.text && <div className="mut">{review.text.length > 110 ? `${review.text.slice(0, 110)}…` : review.text}</div>}
+                    </td>
+                    <td>{review.author}<div className="mut">{review.email}</div></td>
+                    <td><strong className="star">★ {review.rating.toFixed(1)}</strong><div className="mut">C {review.clean} · I {review.infra}</div></td>
+                    <td><time dateTime={review.date}>{fmtDate(review.date)}</time></td>
+                    <td><div className="admin-directory-status"><StatusBadge review={review} /><VerifiedBadge review={review} /></div></td>
+                    <td>
+                      <div className="admin-row-actions">
+                        <button className="btn s" disabled={busy} aria-haspopup="dialog" onClick={() => { setError(''); setSelId(review.id) }}>View</button>
+                        <AdminRowActions name={`the review by ${review.author} at ${review.siteName}`}>
+                          {review.flagged && <button type="button" disabled={busy} onClick={() => confirmAction(review, 'dismiss_flag')}>Dismiss flag</button>}
+                          {review.status === 'visible'
+                            ? <button type="button" className="admin-action-danger" disabled={busy} onClick={() => confirmAction(review, 'hide')}>Hide review</button>
+                            : <button type="button" disabled={busy} onClick={() => confirmAction(review, 'restore')}>Restore review</button>}
+                        </AdminRowActions>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="empty"><h3>No reviews match these filters</h3>{q && <button className="btn" onClick={() => setQ('')}>Clear search</button>}</div>
+        )}
+      </section>
       <div className="card pad24" style={{ marginTop: 20 }}>
         <h3>Moderation rules</h3>
         <ul className="mut" style={{ margin: '10px 0 0', paddingLeft: 20, lineHeight: 1.9 }}>
@@ -131,33 +141,34 @@ export default function ReviewModerationPage() {
           <li>Hidden reviews stay in the record and are excluded from the campsite rating.</li>
         </ul>
       </div>
-      {selected && <dialog ref={dialog} className="mod admin-review-dialog" aria-labelledby="review-details-title" onCancel={(event) => {
-        event.preventDefault()
-        closeDetails()
-      }}>
-        <div className="admin-dialog-header">
-          <h3 id="review-details-title">Review details</h3>
-          <button type="button" className="admin-dialog-close" aria-label="Close review details" onClick={closeDetails}><span aria-hidden="true">×</span></button>
-        </div>
-        <div className="kv" style={{ overflowWrap: 'anywhere' }}>
-          <span className="k">Campsite</span><span><b>{selected.siteName}</b></span>
-          <span className="k">Reviewer</span><span>{selected.author} · {selected.email}</span>
-          <span className="k">Booking</span><span>{selected.bookingRef} · <VerifiedBadge review={selected} /></span>
-          <span className="k">Ratings</span><span>Overall {selected.rating.toFixed(1)} · cleanliness {selected.clean} · infrastructure {selected.infra}</span>
-          <span className="k">Date</span><span>{fmtDate(selected.date)}</span>
-          <span className="k">Status</span><span><StatusBadge review={selected} /></span>
-          <span className="k">Flagged</span><span>{selected.flagged ? selected.flagReason || 'Yes' : 'No'}</span>
-          {selected.moderationNote && <><span className="k">Moderation note</span><span>{selected.moderationNote}</span></>}
-        </div>
-        <div className="hr"></div>
-        <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{selected.text}</p>
-        <div className="row" style={{ marginTop: 18, justifyContent: 'flex-end', gap: 9 }}>
-          {selected.flagged && <button className="btn s" disabled={busy} onClick={() => confirmAction(selected, 'dismiss_flag')}>Dismiss flag</button>}
-          {selected.status === 'visible'
-            ? <button className="btn d s" disabled={busy} onClick={() => confirmAction(selected, 'hide')}>Hide review</button>
-            : <button className="btn p s" disabled={busy} onClick={() => confirmAction(selected, 'restore')}>Restore review</button>}
-        </div>
-      </dialog>}
+      {selected && (
+        <AdminDetailDialog label="Review details" title={selected.siteName} subtitle={selected.prov} onClose={() => setSelId(null)}>
+          <section className="admin-detail-section" aria-label="Review information">
+            <dl className="admin-detail-meta">
+              <div><dt>Reviewer</dt><dd>{selected.author} · {selected.email}</dd></div>
+              <div><dt>Booking</dt><dd>{selected.bookingRef} · <VerifiedBadge review={selected} /></dd></div>
+              <div><dt>Ratings</dt><dd>Overall {selected.rating.toFixed(1)} · cleanliness {selected.clean} · infrastructure {selected.infra}</dd></div>
+              <div><dt>Date</dt><dd>{fmtDate(selected.date)}</dd></div>
+              <div><dt>Status</dt><dd><StatusBadge review={selected} /></dd></div>
+              <div><dt>Flagged</dt><dd>{selected.flagged ? selected.flagReason || 'Yes' : 'No'}</dd></div>
+              {selected.moderationNote && <div><dt>Moderation note</dt><dd>{selected.moderationNote}</dd></div>}
+            </dl>
+          </section>
+          <section className="admin-detail-section">
+            <h4>Review</h4>
+            <p className="admin-detail-text">{selected.text}</p>
+          </section>
+          <footer className="admin-detail-section admin-detail-footer">
+            <h4>Moderation actions</h4>
+            <div className="row admin-detail-actions">
+              {selected.flagged && <button className="btn s" disabled={busy} onClick={() => confirmAction(selected, 'dismiss_flag')}>Dismiss flag</button>}
+              {selected.status === 'visible'
+                ? <button className="btn d s" disabled={busy} onClick={() => confirmAction(selected, 'hide')}>Hide review</button>
+                : <button className="btn p s" disabled={busy} onClick={() => confirmAction(selected, 'restore')}>Restore review</button>}
+            </div>
+          </footer>
+        </AdminDetailDialog>
+      )}
     </div>
   )
 }

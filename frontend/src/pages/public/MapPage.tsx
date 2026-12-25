@@ -125,7 +125,6 @@ export default function MapPage() {
 
           <div className="leg">
             <span><i style={{ background: '#17703F', borderColor: '#17703F' }}></i>Approved</span>
-            <span><i style={{ background: '#8F4F12', borderColor: '#8F4F12' }}></i>Pending / rejected</span>
             <span><i style={{ background: '#6B7A72', borderColor: '#6B7A72' }}></i>Not verified</span>
             {missingCoordinates > 0 && (
               <span>{missingCoordinates} matching campsite(s) have no usable map coordinates.</span>

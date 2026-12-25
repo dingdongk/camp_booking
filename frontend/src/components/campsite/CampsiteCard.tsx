@@ -5,7 +5,7 @@ import { getAccessToken } from '../../auth/session'
 import type { CampsiteSummary } from '../../types/models'
 import { vnd } from '../../utils/format'
 import { useFeedback } from '../ui/Feedback'
-import { VerBadge } from '../ui/Badges'
+import { PublicVerificationMark } from '../ui/Badges'
 
 export function FavButton({ campsiteId, initial = false }: { campsiteId: string; initial?: boolean }) {
   const [on, setOn] = useState(initial)
@@ -55,16 +55,25 @@ interface Props {
 export function CampsiteCard({ site: c, fav = false, variant = 'full', photoHeight }: Props) {
   const navigate = useNavigate()
   const detailed = variant !== 'compact'
+  const coverPhoto = c.photos.find((photo) => photo.isCover) ?? c.photos[0]
   return (
     <div className="sc">
-      <div className="ph" style={{ background: c.hue, height: photoHeight }}>
-        <div className="tl"><VerBadge ver={c.ver} /></div>
+      <div
+        className={coverPhoto ? 'ph has-photo' : 'ph'}
+        style={{
+          backgroundColor: c.hue,
+          backgroundImage: coverPhoto ? `url(${JSON.stringify(coverPhoto.url)})` : undefined,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          height: photoHeight,
+        }}
+      >
         <div className="tr"><FavButton campsiteId={c.id} initial={fav} /></div>
         <span className="pl">{c.prov}</span>
       </div>
       <div className="bd">
         <div className="nmr">
-          <span className="nm">{c.name}</span>
+          <span className="nm">{c.name} <PublicVerificationMark ver={c.ver} /></span>
           <span className="star" style={{ marginLeft: 'auto', whiteSpace: 'nowrap' }}>
             ★ {c.rating.toFixed(1)} {detailed && <span className="mut">({c.nrev})</span>}
           </span>

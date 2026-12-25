@@ -59,7 +59,7 @@ export async function listCampsites(p: SearchParams = DEFAULT_SEARCH): Promise<C
 export async function getHome(): Promise<{
   featured: CampsiteSummary[]
   recommended: CampsiteSummary[]
-  destinations: { name: string; count: number }[]
+  destinations: { name: string; count: number; photoUrl: string | null; photoUrls: string[] }[]
   testimonials: (Review & { author: string; siteName: string })[]
   siteCount: number
   provCount: number

@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+export const reportIdParams = z.object({ id: z.uuid() })
+
 export const createReportBody = z.object({
   campsiteId: z.string().uuid(),
   category: z.enum(['inactive', 'overcrowding', 'inaccurate_info', 'other']),

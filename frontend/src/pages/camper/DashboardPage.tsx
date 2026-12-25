@@ -1,5 +1,6 @@
 import { useLoaderData, useNavigate } from 'react-router-dom'
 import { getCamperDashboard } from '../../api/bookings'
+import { useSession } from '../../auth/session'
 import { BookingBadge } from '../../components/ui/Badges'
 import { useFeedback } from '../../components/ui/Feedback'
 import { fmtDate, vnd } from '../../utils/format'
@@ -11,6 +12,7 @@ export async function loader() {
 export default function DashboardPage() {
   const d = useLoaderData<typeof loader>()
   const navigate = useNavigate()
+  const camperName = useSession()?.fullName.trim()
   const { notConnected } = useFeedback()
   const next = d.upcoming[0]
   const greeting = d.upcoming.length
@@ -21,7 +23,7 @@ export default function DashboardPage() {
     <div className="wrap">
       <div className="card pad24" style={{ background: 'var(--forest)', borderColor: 'var(--forest)', color: '#EAF3EE', display: 'flex', flexWrap: 'wrap', gap: 18, alignItems: 'center' }}>
         <div style={{ flex: '1 1 380px' }}>
-          <h1 style={{ color: '#fff' }}>Chao Minh Anh — where to next?</h1>
+          <h1 style={{ color: '#fff' }}>Hello{camperName ? `, ${camperName}` : ''} — where to next?</h1>
           <p style={{ marginTop: 8, color: '#C9DDD3' }}>{greeting}</p>
         </div>
         <div className="row" style={{ gap: 10 }}>

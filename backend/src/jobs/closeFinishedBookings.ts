@@ -1,11 +1,12 @@
 import type { PoolClient } from 'pg'
 import { withTransaction } from '../db/tx.js'
 import { release } from '../modules/bookings/capacity.js'
+import { notifyBooking } from '../modules/bookings/notifications.js'
 
 const DAY = 24 * 60 * 60 * 1000
 const VN_OFFSET = 7 * 60 * 60 * 1000
 
-type Closed = { campsite_id: string; check_in: string; check_out: string; guests: number }
+type Closed = { id: string; status: string; campsite_id: string; check_in: string; check_out: string; guests: number }
 
 export async function closeFinishedBookings(db: PoolClient): Promise<number> {
   const steps = [
@@ -19,9 +20,12 @@ export async function closeFinishedBookings(db: PoolClient): Promise<number> {
   let total = 0
   for (const sql of steps) {
     const { rows } = await db.query<Closed>(
-      `${sql} returning campsite_id, check_in::text, check_out::text, guests`,
+      `${sql} returning id, status, campsite_id, check_in::text, check_out::text, guests`,
     )
-    for (const b of rows) await release(db, b.campsite_id, b.check_in, b.check_out, b.guests)
+    for (const booking of rows) {
+      await release(db, booking.campsite_id, booking.check_in, booking.check_out, booking.guests)
+      if (booking.status === 'completed') await notifyBooking(db, booking.id, 'completed')
+    }
     total += rows.length
   }
   return total

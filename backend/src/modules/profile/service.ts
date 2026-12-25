@@ -7,7 +7,7 @@ import { pool } from '../../db/pool.js'
 import { asUser } from '../../db/tx.js'
 import { httpError } from '../../utils/errors.js'
 import { sniffMime } from '../uploads/sniff.js'
-import type { ownerProfileBody } from './schemas.js'
+import type { camperProfileBody, ownerProfileBody } from './schemas.js'
 
 type OwnerProfileBody = z.infer<typeof ownerProfileBody>
 
@@ -73,7 +73,7 @@ type CamperProfileRow = {
 
 export async function getCamperProfile(userId: string) {
   const { rows } = await pool.query<CamperProfileRow>(
-    `select full_name, email, phone, date_of_birth, city, bio,
+    `select full_name, email, phone, to_char(date_of_birth, 'YYYY-MM-DD') as date_of_birth, city, bio,
             notification_prefs, created_at
        from profiles
       where id = $1`,
@@ -93,6 +93,32 @@ export async function getCamperProfile(userId: string) {
     since: r.created_at.toISOString(),
     notifications: r.notification_prefs,
   }
+}
+
+export async function saveCamperProfile(userId: string, body: z.infer<typeof camperProfileBody>) {
+  await asUser(userId, async (client) => {
+    const result = await client.query(
+      `update profiles
+          set full_name = $2, date_of_birth = $3, phone = $4, city = $5, bio = $6
+        where id = $1 and role = 'camper' and status = 'active'`,
+      [userId, body.name, body.dob || null, body.phone || null, body.city || null, body.bio || null],
+    )
+    if (!result.rowCount) throw httpError(404, 'not_found', 'Profile not found.')
+  })
+  return getCamperProfile(userId)
+}
+
+export async function saveCamperPreferences(userId: string, notifications: string[]) {
+  return asUser(userId, async (client) => {
+    const { rows } = await client.query<{ notifications: string[] }>(
+      `update profiles set notification_prefs = $2
+        where id = $1 and role = 'camper' and status = 'active'
+        returning notification_prefs as notifications`,
+      [userId, notifications],
+    )
+    if (!rows[0]) throw httpError(404, 'not_found', 'Profile not found.')
+    return rows[0]
+  })
 }
 
 export async function saveOwnerProfile(ownerId: string, body: OwnerProfileBody) {
@@ -139,7 +165,7 @@ export async function changePassword(ownerId: string, currentPassword: string, n
 
   const client = createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, { auth: { persistSession: false, autoRefreshToken: false } })
   const { error: signInError } = await client.auth.signInWithPassword({ email, password: currentPassword })
-  if (signInError) throw httpError(401, 'invalid_credentials', 'Your current password is incorrect.')
+  if (signInError) throw httpError(400, 'invalid_current_password', 'Your current password is incorrect.')
 
   const { error } = await client.auth.admin.updateUserById(ownerId, { password: newPassword })
   if (error) throw httpError(400, 'invalid_input', error.message)

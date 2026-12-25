@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useLoaderData } from 'react-router-dom'
 import { getOwnerSiteCount } from '../../api/owner'
 import { changePassword, getOwnerProfile, saveOwnerProfile } from '../../api/profile'
+import { PasswordField } from '../../components/ui/PasswordField'
 import { useFeedback } from '../../components/ui/Feedback'
 
 export async function loader() {
@@ -161,9 +162,9 @@ export default function OwnerProfilePage() {
         <div className="card pad24" style={{ maxWidth: 560 }}>
           <h3>Change password</h3>
           <div className="col" style={{ gap: 14, marginTop: 14 }}>
-            <div className="fld"><span className="lbl">Current password *</span><input className="inp" type="password" value={pw.old} onChange={(e) => setPw({ ...pw, old: e.target.value })} /></div>
-            <div className="fld"><span className="lbl">New password *</span><input className="inp" type="password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></div>
-            <div className="fld"><span className="lbl">Confirm new password *</span><input className="inp" type="password" value={pw.next2} onChange={(e) => setPw({ ...pw, next2: e.target.value })} /></div>
+            <PasswordField label="Current password" value={pw.old} autoComplete="current-password" onChange={(value) => setPw({ ...pw, old: value })} />
+            <PasswordField label="New password" value={pw.next} autoComplete="new-password" onChange={(value) => setPw({ ...pw, next: value })} />
+            <PasswordField label="Confirm new password" value={pw.next2} autoComplete="new-password" onChange={(value) => setPw({ ...pw, next2: value })} />
             <button className="btn p" onClick={updatePassword}>Update password</button>
           </div>
           <div className="hr"></div>

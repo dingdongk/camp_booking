@@ -40,6 +40,10 @@ export async function listMyReports(): Promise<(Report & { siteName: string })[]
   return api('/me/reports')
 }
 
+export function withdrawMyReport(reportId: string): Promise<void> {
+  return api(`/me/reports/${reportId}/withdraw`, { method: 'PATCH' })
+}
+
 export async function createReport(campsiteId: string, category: string, body: string, evidence?: { fileName: string; data: string }): Promise<{ id: string }> {
   return api('/me/reports', { method: 'POST', body: JSON.stringify({ campsiteId, category, body, evidence }) })
 }

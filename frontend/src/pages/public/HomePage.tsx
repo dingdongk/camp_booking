@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLoaderData, useNavigate } from 'react-router-dom'
 import { DEFAULT_SEARCH, getFilterOptions, getHome } from '../../api/campsites'
 import { getFavoriteIds } from '../../api/community'
@@ -34,15 +34,96 @@ const BENEFITS = [
   { t: 'Reviews you can trust', d: 'Only campers whose stay was completed can review, one review per booking.' },
 ]
 
+function PhotoSlideshow({ urls, emptyLabel }: { urls: string[]; emptyLabel?: string }) {
+  const [photos, setPhotos] = useState<string[]>([])
+  const [active, setActive] = useState(0)
+  const [loaded, setLoaded] = useState(false)
+
+  useEffect(() => {
+    setLoaded(false)
+    let cancelled = false
+    let timer: ReturnType<typeof setInterval> | undefined
+    let photoCount = 0
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const stop = () => {
+      if (timer) clearInterval(timer)
+      timer = undefined
+    }
+    const start = () => {
+      stop()
+      if (!motion.matches && photoCount > 1) {
+        timer = setInterval(() => setActive((index) => (index + 1) % photoCount), 6000)
+      }
+    }
+    const shuffled = [...urls]
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+    }
+    const candidates = shuffled.slice(0, 8)
+    const pending = candidates.map((url) => new Promise<string | null>((resolve) => {
+      const image = new Image()
+      image.onload = () => resolve(url)
+      image.onerror = () => resolve(null)
+      image.src = url
+    }))
+    void Promise.all(pending).then((results) => {
+      if (cancelled) return
+      const loaded = results.filter((url): url is string => url !== null)
+      photoCount = loaded.length
+      setPhotos(loaded)
+      setLoaded(true)
+      setActive(0)
+      start()
+    })
+    motion.addEventListener('change', start)
+    return () => {
+      cancelled = true
+      stop()
+      motion.removeEventListener('change', start)
+    }
+  }, [urls])
+
+  return (
+    <div className="photo-slideshow" aria-hidden="true">
+      {emptyLabel && photos.length === 0 && (
+        <span className="photo-slideshow-empty">{loaded ? emptyLabel : 'Loading photos…'}</span>
+      )}
+      {photos.map((url, index) => (
+        <img key={url} src={url} alt="" decoding="async" className={index === active ? 'active' : ''} />
+      ))}
+    </div>
+  )
+}
+function DestinationCard({ destination, onSelect }: {
+  destination: Awaited<ReturnType<typeof getHome>>['destinations'][number]
+  onSelect: () => void
+}) {
+  return (
+    <button className="sc" style={{ cursor: 'pointer' }} onClick={onSelect}>
+      <div className="ph destination-cover" style={{ backgroundColor: HUES[destination.name] ?? '#2F5D3A', height: 150 }}>
+        <PhotoSlideshow urls={destination.photoUrls} emptyLabel="No photos for this destination yet" />
+        <span className="pl">{destination.count} campsites</span>
+      </div>
+      <div className="bd"><div className="nmr"><span className="nm">{destination.name}</span></div><div className="mut">{NOTES[destination.name]}</div></div>
+    </button>
+  )
+}
 export default function HomePage() {
   const d = useLoaderData<typeof loader>()
   const navigate = useNavigate()
   const [search, setSearch] = useState({ prov: 'all', ...DEFAULT_SEARCH })
   const toSearch = () => navigate('/search')
+  const heroPhotos = useMemo(() => [...new Set([
+    ...d.featured.flatMap((site) => site.photos.map((photo) => photo.url)),
+    ...d.recommended.flatMap((site) => site.photos.map((photo) => photo.url)),
+    ...d.destinations.flatMap((destination) => destination.photoUrl ? [destination.photoUrl] : []),
+  ])], [d.featured, d.recommended, d.destinations])
 
   return (
     <div id="top">
       <section className="hero">
+        <PhotoSlideshow urls={heroPhotos} />
         <div className="in">
           <span className="bg" style={{ background: '#1B5740', borderColor: '#2E6B52', color: '#C9E3D5' }}>1,248 campsites · 6 regions · verified owners</span>
           <h1 style={{ fontSize: 46, margin: '16px 0 12px', maxWidth: 760, color: '#fff' }}>Find your next campsite in Vietnam — from the pine hills of Da Lat to the karst valleys of Ninh Binh.</h1>
@@ -72,11 +153,8 @@ export default function HomePage() {
 
         <div className="sec" style={{ marginTop: 44 }}><h2>Popular camping destinations</h2><span className="sub">Where Vietnamese campers are heading this season</span></div>
         <div className="grid g3">
-          {d.destinations.map((x) => (
-            <button key={x.name} className="sc" style={{ cursor: 'pointer' }} onClick={toSearch}>
-              <div className="ph" style={{ background: HUES[x.name], height: 150 }}><span className="pl">{x.count} campsites</span></div>
-              <div className="bd"><div className="nmr"><span className="nm">{x.name}</span></div><div className="mut">{NOTES[x.name]}</div></div>
-            </button>
+          {d.destinations.map((destination) => (
+            <DestinationCard key={destination.name} destination={destination} onSelect={() => navigate({ pathname: '/search', search: new URLSearchParams({ province: destination.name }).toString() })} />
           ))}
         </div>
 
@@ -89,11 +167,11 @@ export default function HomePage() {
         <div className="sec" style={{ marginTop: 44 }}><h2>Camping experiences</h2><span className="sub">Pick the kind of trip you want</span></div>
         <div className="grid g4">
           {EXPERIENCES.map((k) => (
-            <button key={k.ab} className="card pad" style={{ textAlign: 'left', cursor: 'pointer' }} onClick={toSearch}>
+            <article key={k.ab} className="card pad">
               <div style={{ width: 40, height: 40, borderRadius: 11, background: '#E4EFE8', color: '#13412E', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontFamily: "'Space Grotesk',sans-serif" }}>{k.ab}</div>
               <h4 style={{ marginTop: 12 }}>{k.name}</h4>
               <p className="mut" style={{ marginTop: 5 }}>{k.note}</p>
-            </button>
+            </article>
           ))}
         </div>
 

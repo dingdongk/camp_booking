@@ -1,3 +1,4 @@
+import { PopupClose } from '../ui/PopupClose'
 import { useState } from 'react'
 import { createReview, updateReview } from '../../api/community'
 
@@ -64,7 +65,7 @@ export function ReviewDialog({
   return (
     <div className="ovl">
       <div className="mod wide">
-        <div className="sec"><h3>Review your stay</h3><button className="btn g s mla" style={{ marginLeft: 'auto' }} onClick={onClose}>Close</button></div>
+        <div className="popup-heading"><h3>Review your stay</h3><PopupClose label="Close review" disabled={busy} onClick={onClose} /></div>
         <p className="mut">{site} · {dates} · one verified review per completed booking</p>
         <div className="col" style={{ gap: 16, marginTop: 16 }}>
           <div className="row" style={{ gap: 28 }}>

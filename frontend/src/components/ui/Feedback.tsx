@@ -1,3 +1,4 @@
+import { PopupClose } from './PopupClose'
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 
 interface ConfirmOptions {
@@ -10,11 +11,13 @@ interface ConfirmOptions {
 }
 
 interface Feedback {
-  toast: (text: string, durationMs?: number) => void
+  toast: (text: string) => void
+  /** Actions that need the backend show this until the REST API is wired in. */
   notConnected: () => void
   confirm: (opts: ConfirmOptions) => void
 }
 
+const TOAST_DURATION_MS = 5_000
 const FeedbackContext = createContext<Feedback | null>(null)
 
 export function useFeedback(): Feedback {
@@ -24,11 +27,11 @@ export function useFeedback(): Feedback {
 }
 
 export function FeedbackProvider({ children }: { children: ReactNode }) {
-  const [notice, setNotice] = useState<{ text: string; durationMs?: number } | null>(null)
+  const [notice, setNotice] = useState<{ text: string } | null>(null)
   const [modal, setModal] = useState<ConfirmOptions | null>(null)
   const [reason, setReason] = useState('')
 
-  const toast = useCallback((text: string, durationMs?: number) => setNotice({ text, durationMs }), [])
+  const toast = useCallback((text: string) => setNotice({ text }), [])
   const notConnected = useCallback(() => toast('Not connected to the backend yet'), [toast])
   const confirm = useCallback((o: ConfirmOptions) => {
     setReason('')
@@ -36,8 +39,8 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    if (notice?.durationMs === undefined) return
-    const timeout = window.setTimeout(() => setNotice((current) => current === notice ? null : current), notice.durationMs)
+    if (!notice) return
+    const timeout = window.setTimeout(() => setNotice((current) => current === notice ? null : current), TOAST_DURATION_MS)
     return () => window.clearTimeout(timeout)
   }, [notice])
 
@@ -62,7 +65,10 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
       {modal && (
         <div className="ovl">
           <div className="mod">
-            <h3>{modal.title}</h3>
+            <div className="popup-heading">
+              <h3>{modal.title}</h3>
+              <PopupClose label="Close confirmation" onClick={() => setModal(null)} />
+            </div>
             <p className="lead" style={{ marginTop: 10 }}>{modal.body}</p>
             {modal.reasonLabel && (
               <div className="fld" style={{ marginTop: 14 }}>

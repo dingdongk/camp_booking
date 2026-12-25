@@ -3,6 +3,8 @@ import { logout, useSession } from '../auth/session'
 import { ROLE_LABEL } from '../utils/labels'
 import { initials } from '../utils/format'
 import { Brand, NavButton } from './NavButton'
+import { AnnouncementBell } from './AnnouncementBell'
+import { useAdminQueueBadges } from './useAdminQueueBadges'
 
 const MENUS = {
   owner: {
@@ -27,6 +29,7 @@ const MENUS = {
 export default function WorkspaceLayout({ role }: { role: keyof typeof MENUS }) {
   const m = MENUS[role]
   const user = useSession()
+  const unreadFor = useAdminQueueBadges(role === 'admin' && user?.role === 'admin' ? user.id : undefined)
   const navigate = useNavigate()
 
   async function handleLogOut() {
@@ -37,11 +40,17 @@ export default function WorkspaceLayout({ role }: { role: keyof typeof MENUS }) 
   return (
     <div className="body">
       <aside className="side">
-        <Brand light style={{ padding: '6px 10px 14px' }} />
+        <div className="workspace-brand"><Brand light style={{ padding: '6px 10px 14px' }} />{role === 'owner' && <AnnouncementBell />}</div>
         <div className="sh">{m.title}</div>
-        {m.items.map(([to, label]) => (
-          <NavButton key={to} to={to}>{label}</NavButton>
-        ))}
+        {m.items.map(([to, label]) => {
+          const unread = unreadFor(to)
+          return (
+            <NavButton key={to} to={to}>
+              <span>{label}</span>
+              {unread > 0 && <span className="admin-queue-count" aria-label={`${unread} unread`}>{unread > 99 ? '99+' : unread}</span>}
+            </NavButton>
+          )
+        })}
         <div className="sh">Signed in</div>
         <div style={{ display: 'flex', gap: 9, alignItems: 'center', padding: '4px 12px 10px' }}>
           <span className="av" style={{ background: '#E4EFE8', color: '#0D2B1E' }}>{user ? initials(user.fullName) : ''}</span>

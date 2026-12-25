@@ -1,43 +1,10 @@
-import { Outlet, useNavigate } from 'react-router-dom'
-import { logout, useSession } from '../auth/session'
-import { Brand, NavButton } from './NavButton'
-
-const HOME: Record<'camper' | 'owner' | 'admin', string> = { camper: '/me', owner: '/owner', admin: '/admin' }
+import { Outlet } from 'react-router-dom'
+import SiteHeader from './SiteHeader'
 
 export default function PublicLayout() {
-  const navigate = useNavigate()
-  const user = useSession()
-
-  async function handleLogOut() {
-    await logout()
-    navigate('/')
-  }
-
   return (
     <>
-      <header className="hdr">
-        <Brand />
-        <nav className="nav">
-          <NavButton to="/">Home</NavButton>
-          <NavButton to="/search">Find campsites</NavButton>
-          <NavButton to="/map">Map</NavButton>
-          <NavButton to="/chat">AI assistant</NavButton>
-        </nav>
-        <div className="right">
-          {user ? (
-            <>
-              <span className="mut">{user.fullName}</span>
-              <button className="btn s" onClick={() => navigate(HOME[user.role])}>My area</button>
-              <button className="btn g s" onClick={handleLogOut}>Log out</button>
-            </>
-          ) : (
-            <>
-              <button className="btn s" onClick={() => navigate('/login')}>Log in</button>
-              <button className="btn p s" onClick={() => navigate('/register')}>Sign up</button>
-            </>
-          )}
-        </div>
-      </header>
+      <SiteHeader />
       <div className="body">
         <div className="main">
           <Outlet />

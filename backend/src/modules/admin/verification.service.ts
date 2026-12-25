@@ -35,8 +35,9 @@ export async function listVerificationRequests(): Promise<RequestView[]> {
 
 export async function reviewVerification(adminId: string, requestId: string, decision: ReviewVerification): Promise<void> {
   await withTransaction(async (client) => {
-    const { rows: [site] } = await client.query<{ id: string }>(`
-      select c.id from campsites c
+    // Serialize decisions for a campsite and wait for any existing FK key-share locks from submissions.
+    const { rows: [site] } = await client.query<{ id: string; owner_id: string; name: string }>(`
+      select c.id, c.owner_id, c.name from campsites c
       join verification_requests r on r.campsite_id = c.id
       where r.id = $1 for update of c
     `, [requestId])
@@ -61,5 +62,20 @@ export async function reviewVerification(adminId: string, requestId: string, dec
     if (decision.status === 'approved') {
       await client.query('update campsites set active_confirmed_at = now() where id = $1', [site.id])
     }
+    const title = {
+      approved: 'Verification approved',
+      rejected: 'Verification rejected',
+      pending: 'Verification reopened',
+    }[decision.status]
+    const body = decision.status === 'approved'
+      ? `${site.name} has been verified.`
+      : decision.status === 'rejected'
+        ? `The verification request for ${site.name} was rejected.\n\nReason: ${decision.reason}`
+        : `The verification request for ${site.name} is under review again.`
+
+    await client.query(`
+      insert into notifications (user_id, type, title, body, link)
+      values ($1, 'verification_decision', $2, $3, $4)
+    `, [site.owner_id, title, body, `/owner/verification?site=${site.id}`])
   })
 }

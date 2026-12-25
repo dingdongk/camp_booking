@@ -1,29 +1,34 @@
 import { useState } from 'react'
-import { useLoaderData, useNavigate } from 'react-router-dom'
+import { useLoaderData, useNavigate, type LoaderFunctionArgs } from 'react-router-dom'
 import { DEFAULT_SEARCH, getFilterOptions, listCampsites } from '../../api/campsites'
 import type { SearchParams } from '../../api/campsites'
 import { getFavoriteIds } from '../../api/community'
 import { CampsiteCard } from '../../components/campsite/CampsiteCard'
 import { fmtDate, nightsBetween } from '../../utils/format'
 
-export async function loader() {
+export async function loader({ request }: LoaderFunctionArgs) {
+  const province = new URL(request.url).searchParams.get('province') || 'all'
   const [results, options, favorites] = await Promise.all([
-    listCampsites(),
+    listCampsites({ ...DEFAULT_SEARCH, province: province === 'all' ? undefined : province }),
     getFilterOptions(),
     getFavoriteIds(),
   ])
-  return { results, options, favorites }
+  return { results, options, favorites, province }
 }
 
 const PER_PAGE = 6
 
 export default function SearchPage() {
-  const { results: initialResults, options, favorites } = useLoaderData<typeof loader>()
+  const data = useLoaderData<typeof loader>()
+  return <SearchResults key={data.province} {...data} />
+}
+
+function SearchResults({ results: initialResults, options, favorites, province }: Awaited<ReturnType<typeof loader>>) {
   const navigate = useNavigate()
 
   const [results, setResults] = useState(initialResults)
   const [f, setF] = useState({
-    prov: 'all',
+    prov: province,
     q: '',
     sort: 'rel',
     pmin: '',
@@ -258,9 +263,8 @@ export default function SearchPage() {
                 <span className="lbl">Verification status</span>
                 <select className="inp" value={f.ver} onChange={set('ver')}>
                   <option value="all">All campsites</option>
-                  <option value="approved">Approved only</option>
-                  <option value="pending">Pending review</option>
-                  <option value="none">Not submitted</option>
+                  <option value="approved">Verified</option>
+                  <option value="unverified">Not verified</option>
                 </select>
               </div>
 

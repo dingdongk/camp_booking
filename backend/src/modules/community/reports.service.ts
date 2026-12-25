@@ -16,11 +16,12 @@ const CATEGORY_LABEL: Record<string, string> = {
   other: 'Other',
 }
 
-const STATUS_MAP: Record<string, 'pending' | 'info' | 'resolved' | 'rejected'> = {
+const STATUS_MAP: Record<string, 'pending' | 'info' | 'resolved' | 'rejected' | 'withdrawn'> = {
   pending: 'pending',
   info_requested: 'info',
   resolved: 'resolved',
   rejected: 'rejected',
+  withdrawn: 'withdrawn',
 }
 
 type ReportRow = {
@@ -69,6 +70,29 @@ export async function listMyReports(camperId: string) {
     text: r.body,
     reply: r.admin_reply ?? '',
   }))
+}
+
+export async function withdrawMyReport(camperId: string, reportId: string): Promise<void> {
+  try {
+    const { rowCount } = await pool.query(`
+      update reports set status = 'withdrawn'
+       where id = $1 and reporter_id = $2 and status = 'pending'
+    `, [reportId, camperId])
+    if (rowCount) return
+  } catch (err) {
+    if (err instanceof Error && 'code' in err && err.code === '22P02' && err.message.includes('report_status')) {
+      throw httpError(503, 'report_withdrawal_unavailable', 'Report withdrawal is unavailable until the database update is applied.')
+    }
+    throw err
+  }
+
+  const { rows: [report] } = await pool.query<{ status: string }>(
+    'select status from reports where id = $1 and reporter_id = $2',
+    [reportId, camperId],
+  )
+  if (!report) throw httpError(404, 'not_found', 'Report not found.')
+  if (report.status === 'withdrawn') return
+  throw httpError(409, 'report_changed', 'Only pending reports can be withdrawn.')
 }
 
 export async function createReport(camperId: string, input: CreateReportInput) {

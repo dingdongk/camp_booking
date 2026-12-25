@@ -1,3 +1,5 @@
+import { AdminRowActions } from '../../components/ui/AdminRowActions'
+import { PopupClose } from '../../components/ui/PopupClose'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useLoaderData, useRevalidator, useSearchParams, type LoaderFunctionArgs } from 'react-router-dom'
 import {
@@ -152,7 +154,7 @@ export default function UsersPage() {
       }
       closePanel()
       await revalidator.revalidate()
-      toast(panel.kind === 'create' ? 'User created.' : 'User updated.', 10_000)
+      toast(panel.kind === 'create' ? 'User created.' : 'User updated.')
     })
   }
 
@@ -165,7 +167,7 @@ export default function UsersPage() {
       onConfirm: () => void run(async () => {
         await editAdminUser(user.id, { status: suspend ? 'suspended' : 'active' })
         await revalidator.revalidate()
-        toast(suspend ? 'User suspended.' : 'User activated.', 10_000)
+        toast(suspend ? 'User suspended.' : 'User activated.')
       }),
     })
   }
@@ -179,76 +181,119 @@ export default function UsersPage() {
         await deleteAdminUser(user.id)
         if (users.length === 1 && filters.page > 1) changeFilters({ ...filters, page: Math.min(totalPages, filters.page - 1) })
         else await revalidator.revalidate()
-        toast('User deleted.', 10_000)
+        toast('User deleted.')
       }),
     })
   }
 
   return (
     <div className="wrap">
-      <div className="sec">
-        <div><h1 style={{ fontSize: 27 }}>User management</h1><p className="mut" style={{ marginTop: 6 }}>{total} accounts · {suspended} suspended</p></div>
+      <header className="sec admin-directory-heading">
+        <div>
+          <h1>User management</h1>
+          <p className="mut">Search accounts, review their roles and manage access to VietCamp.</p>
+        </div>
         <button className="btn p" disabled={busy} onClick={() => { setError(''); setPanel({ kind: 'create' }) }}>Create user</button>
+      </header>
+      <div className="grid admin-directory-stats">
+        {[
+          ['Total accounts', total],
+          ['Active', total - suspended],
+          ['Suspended', suspended],
+        ].map(([label, count]) => (
+          <div key={label} className="card admin-directory-stat"><span className="mut">{label}</span><strong>{count}</strong></div>
+        ))}
       </div>
-      <form className="row" key={JSON.stringify(filters)} onSubmit={submitFilters} style={{ marginBottom: 14 }}>
-        <div className="fld" style={{ flex: '0 1 240px' }}><input className="inp" type="search" aria-label="Search users" placeholder="Name, email or phone" name="q" maxLength={160} defaultValue={filters.q} /></div>
-        <div className="fld" style={{ flex: '0 1 160px' }}><select className="inp" aria-label="Role filter" name="role" defaultValue={filters.role ?? ''}>
-          <option value="">All roles</option>{ROLES.map((role) => <option key={role} value={role}>{ROLE_LABEL[role]}</option>)}
-        </select></div>
-        <div className="fld" style={{ flex: '0 1 160px' }}><select className="inp" aria-label="Status filter" name="status" defaultValue={filters.status ?? ''}>
-          <option value="">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option>
-        </select></div>
-        <button className="btn s" type="submit" disabled={busy}>Search</button>
-        <button className="btn g s" type="button" onClick={(e) => { e.currentTarget.form?.reset(); changeFilters({ page: 1 }) }}>Clear filters</button>
+      <form className="card admin-directory-filters" key={JSON.stringify(filters)} onSubmit={submitFilters}>
+        <label className="fld admin-directory-search">
+          <span className="lbl">Search users</span>
+          <input className="inp" type="search" placeholder="Name, email or phone" name="q" maxLength={160} defaultValue={filters.q} />
+        </label>
+        <label className="fld">
+          <span className="lbl">Role</span>
+          <select className="inp" name="role" defaultValue={filters.role ?? ''}>
+            <option value="">All roles</option>{ROLES.map((role) => <option key={role} value={role}>{ROLE_LABEL[role]}</option>)}
+          </select>
+        </label>
+        <label className="fld">
+          <span className="lbl">Account status</span>
+          <select className="inp" name="status" defaultValue={filters.status ?? ''}>
+            <option value="">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option>
+          </select>
+        </label>
+        <div className="row" style={{ gap: 6 }}>
+          <button className="btn s" type="submit" disabled={busy}>Search</button>
+          <button className="btn s" type="button" disabled={busy} onClick={(e) => {
+            e.currentTarget.form?.reset()
+            changeFilters({ page: 1 })
+          }}>Clear filters</button>
+        </div>
       </form>
       {!panel && error && <p className="ermsg" role="alert">{error}</p>}
-      {users.length ? (
-        <div className="tw admin-users-table-wrap" role="region" aria-label="User accounts" tabIndex={0}>
-          <table className="tbl admin-users-table">
-            <colgroup>
-              <col className="admin-users-col-name" /><col className="admin-users-col-email" />
-              <col className="admin-users-col-role" /><col className="admin-users-col-registered" />
-              <col className="admin-users-col-seen" /><col className="admin-users-col-status" />
-              <col className="admin-users-col-actions" />
-            </colgroup>
-            <thead><tr>
-              <th scope="col">User</th><th scope="col">Email</th><th scope="col">Role</th>
-              <th scope="col">Registered</th><th scope="col">Last seen</th><th scope="col">Status</th><th scope="col">Actions</th>
-            </tr></thead>
-            <tbody>{users.map((user) => (
-              <tr key={user.id}>
-                <td><div className="admin-users-identity">
-                  <span className="av" aria-hidden="true">{initials(user.name)}</span>
-                  <strong className="admin-users-ellipsis" title={user.name}>{user.name}</strong>
-                </div></td>
-                <td><span className="admin-users-ellipsis" title={user.email}>{user.email}</span></td>
-                <td><span className="bg mu admin-users-badge">{ROLE_LABEL[user.role]}</span></td>
-                <td><time className="admin-users-date" dateTime={user.joined}>{fmtDate(user.joined)}</time></td>
-                <td>{user.lastSeen ? <time className="admin-users-date" dateTime={user.lastSeen} title={fmtDate(user.lastSeen, true)}>{fmtDate(user.lastSeen)}</time> : '—'}</td>
-                <td><StatusBadge status={user.status} /></td>
-                <td><div className="ac">
-                  <button className="btn s" disabled={busy} onClick={() => openUser(user.id, 'view')}>View</button>
-                  <button className="btn s" disabled={busy} onClick={() => openUser(user.id, 'edit')}>Edit</button>
-                  <button className="btn s" disabled={busy || user.id === currentId} onClick={() => confirmStatus(user)}>{user.status === 'active' ? 'Suspend' : 'Activate'}</button>
-                  <button className="btn d s" disabled={busy || user.id === currentId} onClick={() => confirmDelete(user)}>Delete</button>
-                </div></td>
-              </tr>
-            ))}</tbody>
-          </table>
+      <section className="card admin-directory-results" aria-label="User accounts">
+        <div className="admin-directory-results-heading">
+          <h2>Accounts</h2>
+          <span className="mut" aria-live="polite">{matching} of {total} accounts</span>
         </div>
-      ) : <div className="card empty"><h3>{filters.page > totalPages ? 'No users on this page' : 'No users match these filters'}</h3></div>}
-      {(matching > pageSize || filters.page > 1) && <div className="pg">
-        <button aria-label="Previous page" disabled={filters.page <= 1 || busy} onClick={() => changeFilters({ ...filters, page: Math.min(totalPages, filters.page - 1) })}>←</button>
-        <span aria-current="page">{filters.page} / {totalPages}</span>
-        <button aria-label="Next page" disabled={filters.page >= totalPages || busy} onClick={() => changeFilters({ ...filters, page: filters.page + 1 })}>→</button>
-      </div>}
+        {users.length > 0 ? (
+          <div className="admin-directory-table-scroll" tabIndex={0} role="region" aria-label="User accounts table">
+            <table className="tbl admin-directory-table">
+              <thead><tr>
+                <th scope="col">User</th><th scope="col">Role</th><th scope="col">Activity</th>
+                <th scope="col">Status</th><th scope="col">Actions</th>
+              </tr></thead>
+              <tbody>{users.map((user) => (
+                <tr key={user.id}>
+                  <td><div className="admin-users-identity">
+                    <span className="av" aria-hidden="true">{initials(user.name)}</span>
+                    <div><strong>{user.name}</strong><div className="mut">{user.email}</div></div>
+                  </div></td>
+                  <td><span className="bg mu">{ROLE_LABEL[user.role]}</span></td>
+                  <td>
+                    <div>Joined <time dateTime={user.joined}>{fmtDate(user.joined)}</time></div>
+                    <div className="mut">Last seen {user.lastSeen
+                      ? <time dateTime={user.lastSeen} title={fmtDate(user.lastSeen, true)}>{fmtDate(user.lastSeen)}</time>
+                      : '—'}</div>
+                  </td>
+                  <td><StatusBadge status={user.status} /></td>
+                  <td><div className="admin-row-actions">
+                    <button className="btn s" disabled={busy} onClick={() => openUser(user.id, 'view')}>View</button>
+                    <AdminRowActions name={user.name}>
+                      <button type="button" disabled={busy} onClick={() => openUser(user.id, 'edit')}>Edit user</button>
+                      <button type="button" disabled={busy || user.id === currentId} onClick={() => confirmStatus(user)}>
+                        {user.status === 'active' ? 'Suspend account' : 'Activate account'}
+                      </button>
+                      <button type="button" className="admin-action-danger" disabled={busy || user.id === currentId}
+                        onClick={() => confirmDelete(user)}>Delete user</button>
+                    </AdminRowActions>
+                  </div></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        ) : <div className="empty"><h3>{filters.page > totalPages ? 'No users on this page' : 'No users match these filters'}</h3></div>}
+        {(matching > pageSize || filters.page > 1) && (
+          <div className="admin-directory-pagination">
+            <span className="mut">{users.length > 0
+              ? `Showing ${(filters.page - 1) * pageSize + 1}–${(filters.page - 1) * pageSize + users.length} of ${matching}`
+              : `${matching} matching accounts`}</span>
+            <div className="row" style={{ gap: 8 }}>
+              <button type="button" className="btn s" disabled={filters.page <= 1 || busy}
+                onClick={() => changeFilters({ ...filters, page: Math.min(totalPages, filters.page - 1) })}>Previous</button>
+              <span className="mut">Page {filters.page} of {totalPages}</span>
+              <button type="button" className="btn s" disabled={filters.page >= totalPages || busy}
+                onClick={() => changeFilters({ ...filters, page: filters.page + 1 })}>Next</button>
+            </div>
+          </div>
+        )}
+      </section>
       {panel && <dialog ref={dialog} className="mod admin-user-dialog" aria-labelledby="admin-user-dialog-title" onCancel={(event) => {
         event.preventDefault()
         if (!busy) closePanel()
       }}>
         <div className="admin-dialog-header">
           <h3 id="admin-user-dialog-title">{panel.kind === 'view' ? 'User details' : panel.kind === 'edit' ? 'Edit user' : 'Create user'}</h3>
-          <button type="button" className="admin-dialog-close" aria-label="Close user dialog" disabled={busy} onClick={closePanel}><span aria-hidden="true">×</span></button>
+          <PopupClose label="Close user dialog" disabled={busy} onClick={closePanel} />
         </div>
         {error && <p className="ermsg" role="alert">{error}</p>}
         {panel.kind === 'view' ? <>

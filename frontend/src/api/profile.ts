@@ -1,9 +1,25 @@
 import { api } from './client'
 
-export async function getCamperProfile(): Promise<{
+export type CamperProfile = {
   name: string; dob: string; email: string; phone: string; city: string; bio: string; since: string; notifications: string[]
-}> {
+}
+
+export type CamperProfileInput = Pick<CamperProfile, 'name' | 'dob' | 'phone' | 'city' | 'bio'>
+
+export function getCamperProfile(): Promise<CamperProfile> {
   return api('/me/profile')
+}
+
+export function saveCamperProfile(body: CamperProfileInput): Promise<CamperProfile> {
+  return api('/me/profile', { method: 'PUT', body: JSON.stringify(body) })
+}
+
+export function saveCamperAvatar(data: string): Promise<{ avatarUrl: string }> {
+  return api('/me/profile/avatar', { method: 'PUT', body: JSON.stringify({ data }) })
+}
+
+export function saveCamperPreferences(notifications: string[]): Promise<{ notifications: string[] }> {
+  return api('/me/profile/notifications', { method: 'PUT', body: JSON.stringify({ notifications }) })
 }
 
 export type OwnerProfile = {

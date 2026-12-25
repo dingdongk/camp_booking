@@ -1,4 +1,5 @@
 import { asUser, withTransaction } from '../../db/tx.js'
+import { notifyBooking } from '../bookings/notifications.js'
 import { httpError } from '../../utils/errors.js'
 import { release, reserve } from '../bookings/capacity.js'
 import {
@@ -341,6 +342,7 @@ export async function createMyBooking(camperId: string, input: CreateBookingInpu
       throw new Error('Created booking could not be retrieved')
     }
 
+    await notifyBooking(client, bookingId, 'requested')
     return toCamperBookingView(result.rows[0])
   })
 }
@@ -410,7 +412,7 @@ export async function cancelMyBooking(
     }
 
     return { ok: true }
-  })
+  }, (client) => notifyBooking(client, bookingId, 'camperCancelled', reason))
 }
 
 export async function confirmArrival(camperId: string, bookingId: string) {

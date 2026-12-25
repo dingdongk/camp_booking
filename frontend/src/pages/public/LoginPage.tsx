@@ -59,25 +59,32 @@ export default function LoginPage() {
               <span className={picked ? 'bg ok' : 'bg wa'}>{picked ? `Signing in as ${picked.name}` : 'No account type selected'}</span>
               <span className="mut">{picked ? `You will land on the ${picked.dash.toLowerCase()}.` : 'Pick a card above first.'}</span>
             </div>
-            <div className="col" style={{ gap: 14, marginTop: 16 }}>
+            <form
+              className="col"
+              style={{ gap: 14, marginTop: 16 }}
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (!busy) void signIn(form.email, form.pw)
+              }}
+            >
               <div className="fld"><span className="lbl">Email address *</span>
-                <input className="inp" type="email" placeholder="you@example.com" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                <input className="inp" type="email" required placeholder="you@example.com" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
               </div>
               <div className="fld"><span className="lbl">Password *</span>
                 <div className="row" style={{ gap: 8 }}>
-                  <input className="inp" type={form.show ? 'text' : 'password'} placeholder="Your password" value={form.pw} onChange={(e) => setForm({ ...form, pw: e.target.value })} style={{ flex: 1 }} />
-                  <button className="btn s" onClick={() => setForm({ ...form, show: !form.show })}>{form.show ? 'Hide' : 'Show'}</button>
+                  <input className="inp" type={form.show ? 'text' : 'password'} required placeholder="Your password" value={form.pw} onChange={(e) => setForm({ ...form, pw: e.target.value })} style={{ flex: 1 }} />
+                  <button type="button" className="btn s" onClick={() => setForm({ ...form, show: !form.show })}>{form.show ? 'Hide' : 'Show'}</button>
                 </div>
               </div>
               <div className="row">
                 <label className="chk" style={{ border: 0, background: 'none', padding: 0 }}>
                   <input type="checkbox" checked={form.remember} onChange={(e) => setForm({ ...form, remember: e.target.checked })} /><span>Keep me signed in</span>
                 </label>
-                <button className="btn g s mla" style={{ marginLeft: 'auto' }} onClick={() => navigate('/forgot-password')}>Forgot password?</button>
+                <button type="button" className="btn g s mla" style={{ marginLeft: 'auto' }} onClick={() => navigate('/forgot-password')}>Forgot password?</button>
               </div>
-              <button className="btn p w" disabled={busy} onClick={() => signIn(form.email, form.pw)}>{busy ? 'Signing in…' : 'Log in'}</button>
-              <p className="mut" style={{ textAlign: 'center' }}>New to VietCamp? <button className="btn g s" onClick={() => navigate('/register')}>Create an account</button></p>
-            </div>
+              <button className="btn p w" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Log in'}</button>
+              <p className="mut" style={{ textAlign: 'center' }}>New to VietCamp? <button type="button" className="btn g s" onClick={() => navigate('/register')}>Create an account</button></p>
+            </form>
           </div>
         </div>
       </div>

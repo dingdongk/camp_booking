@@ -1,3 +1,4 @@
+import { PopupClose } from '../ui/PopupClose'
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { CHAT_INTRO, CHAT_SUGGESTIONS } from '../../api/chat'
@@ -53,7 +54,7 @@ export function ChatWidget() {
         </span>
         <button onClick={() => setBig(!big)} aria-label="Expand or shrink the chat">{big ? '⤢' : '⤡'}</button>
         <button onClick={() => setOpen(false)} aria-label="Minimize the chat">−</button>
-        <button onClick={() => { setOpen(false); setBig(false) }} aria-label="Close the chat">×</button>
+        <PopupClose label="Close the chat" onClick={() => { setOpen(false); setBig(false) }} />
       </div>
       <div className="body2">
         <div className="msgs">

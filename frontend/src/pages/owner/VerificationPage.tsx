@@ -1,3 +1,4 @@
+import { PopupClose } from '../../components/ui/PopupClose'
 import { useRef, useState } from 'react'
 import { useLoaderData, useRevalidator, useSearchParams, type LoaderFunctionArgs } from 'react-router-dom'
 import { getVerification, submitVerification } from '../../api/owner'
@@ -211,7 +212,7 @@ export default function OwnerVerificationPage() {
       {previewIdx !== null && (
         <div className="ovl">
           <div className="mod wide">
-            <div className="sec"><h3>{docs[previewIdx].name}</h3><button className="btn g s mla" style={{ marginLeft: 'auto' }} onClick={closePreview}>Close</button></div>
+            <div className="popup-heading"><h3>{docs[previewIdx].name}</h3><PopupClose label="Close document preview" onClick={closePreview} /></div>
             <div style={{ position: 'relative', marginTop: 14 }}>
               {previewLoading && <p className="mut">Loading…</p>}
               {!previewLoading && previewUrl && (

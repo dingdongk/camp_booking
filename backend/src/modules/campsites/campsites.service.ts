@@ -225,7 +225,9 @@ export async function listCampsites(q: CampsiteSearchFilters = {}) {
     conditions.push(`pc.category::text = ${add(q.category)}`)
   }
 
-  if (q.verification && q.verification !== 'all') {
+  if (q.verification === 'unverified') {
+    conditions.push("pc.verification_status <> 'approved'")
+  } else if (q.verification && q.verification !== 'all') {
     if (!['approved', 'pending', 'rejected', 'none'].includes(q.verification)) {
       throw httpError(400, 'invalid_input', 'Invalid verification filter.')
     }
@@ -279,11 +281,20 @@ export async function getHome() {
         order by coalesce(pc.avg_rating, 0) desc, pc.review_count desc
         limit 12`,
     ),
-    pool.query<{ name: string; count: number }>(
-      `select province as name, count(*)::int as count
-         from public_campsites
-        group by province
-        order by count desc, province
+    pool.query<{ name: string; count: number; photo_paths: string[] }>(
+      `select pc.province as name, count(*)::int as count,
+              array(
+                select photo.storage_path
+                  from campsite_photos photo
+                  join public_campsites site on site.id = photo.campsite_id
+                 where site.province = pc.province
+                   and nullif(photo.storage_path, '') is not null
+                 order by photo.is_cover desc, photo.created_at desc, photo.id
+                 limit 8
+              ) as photo_paths
+         from public_campsites pc
+        group by pc.province
+        order by count desc, pc.province
         limit 8`,
     ),
     pool.query<{
@@ -327,7 +338,12 @@ export async function getHome() {
   return {
     featured: sites.slice(0, 6),
     recommended: sites.slice(6, 12),
-    destinations: destinationRows.rows,
+    destinations: destinationRows.rows.map((destination) => ({
+      name: destination.name,
+      count: destination.count,
+      photoUrl: destination.photo_paths[0] ? storage.publicUrl(PHOTO_BUCKET, destination.photo_paths[0]) : null,
+      photoUrls: [...new Set(destination.photo_paths)].map((path) => storage.publicUrl(PHOTO_BUCKET, path)),
+    })),
     testimonials: testimonialRows.rows.map((r) => ({
       id: r.id,
       bookingId: r.booking_id,

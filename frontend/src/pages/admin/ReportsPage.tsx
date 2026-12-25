@@ -1,3 +1,4 @@
+import { AdminDetailDialog } from '../../components/ui/AdminDetailDialog'
 import { useState } from 'react'
 import { useLoaderData, useRevalidator, type LoaderFunctionArgs } from 'react-router-dom'
 import { handleAdminReport, listReports, type AdminReport, type AdminReportAction } from '../../api/admin'
@@ -12,9 +13,9 @@ export async function loader(args: LoaderFunctionArgs) {
   return { reports: await listReports() }
 }
 
-const TABS = [['pending', 'New'], ['info_requested', 'Awaiting information'], ['resolved', 'Resolved'], ['rejected', 'Rejected'], ['all', 'All']] as const
+const TABS = [['all', 'All reports'], ['pending', 'New'], ['info_requested', 'Awaiting information'], ['resolved', 'Resolved'], ['rejected', 'Rejected'], ['withdrawn', 'Withdrawn']] as const
 const STATUS: Record<AdminReport['status'], [string, string]> = {
-  pending: ['bg wa', 'New'], info_requested: ['bg in', 'Awaiting information'], resolved: ['bg ok', 'Resolved'], rejected: ['bg er', 'Rejected'],
+  pending: ['bg wa', 'New'], info_requested: ['bg in', 'Awaiting information'], resolved: ['bg ok', 'Resolved'], rejected: ['bg er', 'Rejected'], withdrawn: ['bg mu', 'Withdrawn'],
 }
 const CATEGORY: Record<AdminReport['category'], string> = {
   inactive: 'Inactive campsite', overcrowding: 'Overcrowding', inaccurate_info: 'Inaccurate information', other: 'Other',
@@ -24,20 +25,28 @@ const ACTION_LABEL = { resolve: 'Resolve report', request_info: 'Request further
 
 export default function ReportsPage() {
   const { reports } = useLoaderData<typeof loader>()
-  const { confirm, toast } = useFeedback()
+  const { toast } = useFeedback()
   const revalidator = useRevalidator()
-  const [tab, setTab] = useState<(typeof TABS)[number][0]>('pending')
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>('all')
   const [cat, setCat] = useState('all')
   const [selId, setSelId] = useState<string | null>(null)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const list = reports.filter((r) => (cat === 'all' || r.category === cat) && (tab === 'all' || r.status === tab))
-  const sel = list.find((r) => r.id === selId) ?? list[0]
+  const [pendingDecision, setPendingDecision] = useState<{
+    action: AdminReportAction
+    title: string
+    body: string
+    label: string
+    danger: boolean
+  } | null>(null)
+  const sel = reports.find((r) => r.id === selId)
   const canReview = sel?.status === 'pending' || sel?.status === 'info_requested'
   const open = reports.filter((r) => r.status === 'pending' || r.status === 'info_requested').length
 
   function clearDraft() {
+    setPendingDecision(null)
     setNote('')
     setError('')
   }
@@ -48,13 +57,13 @@ export default function ReportsPage() {
     setError('')
     try {
       await handleAdminReport(report.id, decision)
-      setSelId(report.id)
       if (decision.action !== 'hide') {
         setNote('')
         if (tab !== 'all') setTab(OUTCOME[decision.action])
       }
       await revalidator.revalidate()
-      toast(decision.action === 'hide' ? 'Campsite hidden.' : 'Report updated.', 10_000)
+      setSelId(null)
+      toast(decision.action === 'hide' ? 'Campsite hidden.' : 'Report updated.')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not update this report.')
       if (err instanceof ApiError && err.status === 409) {
@@ -78,17 +87,19 @@ export default function ReportsPage() {
       ? { action, expectedStatus: 'pending', note: reply }
       : { action, expectedStatus: report.status, note: reply }
     const label = ACTION_LABEL[action]
-    confirm({
-      title: `${label}?`, body: 'A notification will be recorded for the reporter.', ok: label,
-      danger: action === 'reject', onConfirm: () => void save(report, decision),
+    setError('')
+    setPendingDecision({
+      action: decision, title: `${label}?`, body: 'A notification will be recorded for the reporter.',
+      label, danger: action === 'reject',
     })
   }
 
   function confirmHide(report: AdminReport) {
-    confirm({
-      title: `Hide ${report.siteName}?`,
+    setError('')
+    setPendingDecision({
+      action: { action: 'hide' }, title: `Hide ${report.siteName}?`,
       body: 'The listing will be removed from public discovery. The report will keep its current status.',
-      ok: 'Hide listing', danger: true, onConfirm: () => void save(report, { action: 'hide' }),
+      label: 'Hide listing', danger: true,
     })
   }
 
@@ -106,68 +117,88 @@ export default function ReportsPage() {
       <div className="tabs">
         {TABS.map(([key, label]) => <button key={key} className={tab === key ? 'on' : ''} disabled={busy} onClick={() => { setTab(key); clearDraft() }}>{label} ({reports.filter((r) => key === 'all' || r.status === key).length})</button>)}
       </div>
-      <div className="body" style={{ gap: 22, alignItems: 'flex-start' }}>
-        <div className="main" style={{ flex: '999 1 420px' }}>
-          <div className="col" style={{ gap: 14 }}>
-            {list.map((r) => (
-              <article key={r.id} className="card pad24">
-                <div className="sec" style={{ marginBottom: 8 }}>
-                  <div className="row" style={{ gap: 9 }}><span className="bg in">{CATEGORY[r.category]}</span><b>{r.siteName}</b></div>
-                  <span className={STATUS[r.status][0]}>{STATUS[r.status][1]}</span>
-                </div>
-                <p className="mut">Reported by {r.reporter} · {fmtDate(r.date)} · {r.ref}</p>
-                <p style={{ marginTop: 8, overflowWrap: 'anywhere' }}>{r.text}</p>
-                <div className="row" style={{ marginTop: 12, gap: 9 }}>
-                  <span className="pill">Evidence: {r.evidencePath ? 'Attached' : 'None'}</span>
-                  <button className="btn s mla" style={{ marginLeft: 'auto' }} disabled={busy} onClick={() => { setSelId(r.id); clearDraft() }}>Review details</button>
-                </div>
-              </article>
-            ))}
-            {list.length === 0 && <div className="card empty"><h3>No reports match these filters</h3></div>}
+      <section className="card admin-directory-results admin-report-results" aria-label="Reports">
+        {list.length === 0 ? (
+          <div className="empty"><h3>No reports match these filters</h3></div>
+        ) : (
+          <div className="admin-directory-table-scroll">
+            <table className="tbl admin-directory-table">
+              <thead><tr><th scope="col">Campsite</th><th scope="col">Category</th><th scope="col">Submitted</th><th scope="col">Reporter</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+              <tbody>{list.map((report) => (
+                <tr key={report.id}>
+                  <td><strong>{report.siteName}</strong><div className="mut">{report.ref}</div></td>
+                  <td>{CATEGORY[report.category]}</td>
+                  <td>{fmtDate(report.date)}</td>
+                  <td>{report.reporter}</td>
+                  <td><span className={STATUS[report.status][0]}>{STATUS[report.status][1]}</span></td>
+                  <td><button className="btn s" aria-haspopup="dialog" onClick={() => { clearDraft(); setSelId(report.id) }}>Review details</button></td>
+                </tr>
+              ))}</tbody>
+            </table>
           </div>
-        </div>
-        <aside style={{ flex: '0 1 400px', minWidth: 0 }}>
-          <div className="card pad24" style={{ overflowWrap: 'anywhere' }}>
-            <h3>Report details</h3>
-            {error && <p className="ermsg" role="alert">{error}</p>}
-            {sel ? (
+        )}
+      </section>
+      {sel && (
+        <AdminDetailDialog label="Report details" title={sel.siteName} subtitle={sel.ref} busy={busy} onClose={() => setSelId(null)}>
+          {error && <p className="ermsg admin-detail-error" role="alert">{error}</p>}
+          <section className="admin-detail-section" aria-label="Report information">
+            <dl className="admin-detail-meta">
+              <div><dt>Category</dt><dd>{CATEGORY[sel.category]}</dd></div>
+              <div><dt>Status</dt><dd><span className={STATUS[sel.status][0]}>{STATUS[sel.status][1]}</span></dd></div>
+              <div><dt>Reporter</dt><dd>{sel.reporter} · {sel.reporterEmail}</dd></div>
+              <div><dt>Submitted</dt><dd>{fmtDate(sel.date)}</dd></div>
+              <div><dt>Owner</dt><dd>{sel.owner}</dd></div>
+            </dl>
+          </section>
+          <section className="admin-detail-section">
+            <h4>Description</h4>
+            <p className="admin-detail-text">{sel.text}</p>
+          </section>
+          {sel.evidencePath && (
+            <section className="admin-detail-section">
+              <h4>Submitted evidence</h4>
+              <div className="verification-file-preview">
+                <PrivateDocumentPreview bucket="report-evidence" key={sel.evidencePath} path={sel.evidencePath} name={sel.evidencePath.split('/').at(-1) || 'Evidence'} />
+              </div>
+            </section>
+          )}
+          <footer className="admin-detail-section admin-detail-footer">
+            {pendingDecision ? (
               <>
-                <div className="kv" style={{ marginTop: 14 }}>
-                  <span className="k">Reference</span><span><b>{sel.ref}</b></span>
-                  <span className="k">Category</span><span>{CATEGORY[sel.category]}</span>
-                  <span className="k">Campsite</span><span>{sel.siteName}</span>
-                  <span className="k">Owner</span><span>{sel.owner}</span>
-                  <span className="k">Reporter</span><span>{sel.reporter} · {sel.reporterEmail}</span>
-                  <span className="k">Submitted</span><span>{fmtDate(sel.date)}</span>
-                  <span className="k">Status</span><span><span className={STATUS[sel.status][0]}>{STATUS[sel.status][1]}</span></span>
-                </div>
-                <div className="hr"></div>
-                <h4>Description</h4>
-                <p style={{ marginTop: 7 }}>{sel.text}</p>
-                {sel.evidencePath && <div className="card pad col" style={{ gap: 8, marginTop: 12 }}>
-                  <h4>Submitted evidence</h4>
-                  <PrivateDocumentPreview bucket="report-evidence" key={sel.evidencePath} path={sel.evidencePath} name={sel.evidencePath.split('/').at(-1) || 'Evidence'} />
-                </div>}
-                <div className="hr"></div>
-                {sel.reply && <p className="mut" style={{ marginBottom: 12 }}><b>Last administrator note:</b> {sel.reply}</p>}
-                {canReview && <label className="fld"><span className="lbl">Administrator note</span>
-                  <textarea className="inp" maxLength={2000} placeholder="Required when rejecting or requesting information." value={note} disabled={busy} onChange={(e) => setNote(e.target.value)} />
-                </label>}
-                <div className="col" style={{ gap: 9, marginTop: 12 }}>
-                  {canReview && <>
-                    <button className="btn p w" disabled={busy} onClick={() => confirmDecision(sel, 'resolve')}>Resolve report</button>
-                    {sel.status === 'pending' && <button className="btn w" disabled={busy} onClick={() => confirmDecision(sel, 'request_info')}>Request further information</button>}
-                    <button className="btn d w" disabled={busy} onClick={() => confirmDecision(sel, 'reject')}>Reject report</button>
-                  </>}
-                  {sel.listing === 'listed'
-                    ? <button className="btn g w" disabled={busy} onClick={() => confirmHide(sel)}>Hide the campsite listing</button>
-                    : <p className="mut">The campsite listing is {sel.listing}.</p>}
+                <h4>{pendingDecision.title}</h4>
+                <p className="mut">{pendingDecision.body}</p>
+                <div className="row admin-detail-actions">
+                  <button className="btn s" onClick={() => setPendingDecision(null)}>Cancel</button>
+                  <button className={pendingDecision.danger ? 'btn d s' : 'btn p s'} onClick={() => {
+                    setPendingDecision(null)
+                    void save(sel, pendingDecision.action)
+                  }}>{pendingDecision.label}</button>
                 </div>
               </>
-            ) : <p className="mut" style={{ marginTop: 10 }}>Select a report to see its evidence and take action.</p>}
-          </div>
-        </aside>
-      </div>
+            ) : (
+              <>
+                <h4>Report decision</h4>
+                {sel.reply && <p className="mut"><b>Last administrator note</b><br />{sel.reply}</p>}
+                {canReview && <label className="fld"><span className="lbl">Administrator note</span>
+                  <textarea className="inp" rows={3} maxLength={2000} placeholder="Required when rejecting or requesting information." value={note} disabled={busy} onChange={(e) => setNote(e.target.value)} />
+                </label>}
+                <div className="row admin-detail-actions">
+                  {canReview && <>
+                    <button className="btn p s" disabled={busy} onClick={() => confirmDecision(sel, 'resolve')}>Resolve report</button>
+                    {sel.status === 'pending' && <button className="btn s" disabled={busy} onClick={() => confirmDecision(sel, 'request_info')}>Request further information</button>}
+                    <button className="btn d s" disabled={busy} onClick={() => confirmDecision(sel, 'reject')}>Reject report</button>
+                  </>}
+                  {sel.status === 'withdrawn'
+                    ? <p className="mut">The camper withdrew this report.</p>
+                    : sel.listing === 'listed'
+                      ? <button className="btn s" disabled={busy} onClick={() => confirmHide(sel)}>Hide the campsite listing</button>
+                      : <p className="mut">The campsite listing is {sel.listing}.</p>}
+                </div>
+              </>
+            )}
+          </footer>
+        </AdminDetailDialog>
+      )}
     </div>
   )
 }
