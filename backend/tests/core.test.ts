@@ -58,7 +58,7 @@ describe('auth', () => {
     profile('owner')
     const res = await request(app).get('/api/v1/me').set('Authorization', `Bearer ${await sign('u1')}`)
     expect(res.status).toBe(200)
-    expect(res.body).toEqual({ id: 'u1', role: 'owner', status: 'active', fullName: 'Test User' })
+    expect(res.body).toEqual({ id: 'u1', role: 'owner', status: 'active', fullName: 'Test User', avatarUrl: null })
   })
 
   test('suspended account -> 403', async () => {
