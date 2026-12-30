@@ -15,6 +15,8 @@ const schema = z.object({
   AI_SERVICE_URL: z.string().optional(),
   AI_SERVICE_TOKEN: z.string().optional(),
   TOOL_API_TOKEN: z.string().optional(),
+  SEARCH_CHUNK_MAX_CHARS: z.coerce.number().default(1200),
+  CHAT_HISTORY_MAX_MESSAGES: z.coerce.number().default(20),
 })
 
 export const env = schema.parse(process.env)

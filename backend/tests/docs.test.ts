@@ -44,8 +44,20 @@ test('GET /api/docs.json', async () => {
     '/api/v1/campsites/home',
     '/api/v1/campsites/{id}',
     '/internal/tools/search-campsites',
+    '/internal/tools/search-candidates',
+    '/internal/tools/campsites/hydrate',
     '/internal/tools/campsites/{id}',
     '/internal/tools/campsites/{id}/availability',
+    '/api/v1/owner/campsites',
+    '/api/v1/owner/campsites/options',
+    '/api/v1/owner/campsites/confirm-active',
+    '/api/v1/owner/campsites/{id}/active',
+    '/api/v1/owner/campsites/{id}',
+    '/api/v1/owner/campsites/{id}/view',
+    '/api/v1/owner/campsites/{id}/calendar',
+    '/api/v1/owner/campsites/{id}/days/{date}',
+    '/api/v1/bookings',
+    '/api/v1/chat',
   ])
 })
 

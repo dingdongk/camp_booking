@@ -5,6 +5,7 @@ import { pool, type Queryable } from '../../db/pool.js'
 import { asUser } from '../../db/tx.js'
 import { httpError } from '../../utils/errors.js'
 import { HOLDS_CAPACITY } from '../bookings/rules.js'
+import { syncCampsiteChunks } from '../search-index/service.js'
 import { sniffMime } from '../uploads/sniff.js'
 import { CATEGORIES, type campsiteBody } from './campsites.schemas.js'
 
@@ -523,6 +524,7 @@ export async function createCampsite(
       await writeChildren(client, newId, body, photos)
       return newId
     })
+    syncCampsiteChunks(id)
     return { id, skippedPhotos: skipped }
   } catch (err) {
     await cleanupUploaded(uploadedPaths)
@@ -575,6 +577,7 @@ export async function updateCampsite(ownerId: string, id: string, body: Campsite
       return dropped
     })
     await cleanupUploaded(droppedPaths)
+    syncCampsiteChunks(id)
     return { skippedPhotos: skipped }
   } catch (err) {
     await cleanupUploaded(uploadedPaths)
@@ -685,4 +688,5 @@ export async function deleteCampsite(ownerId: string, id: string): Promise<void>
   }
 
   await asUser(ownerId, (client) => client.query("update campsites set listing_status = 'draft' where id = $1 and owner_id = $2", [id, ownerId]))
+  syncCampsiteChunks(id)
 }

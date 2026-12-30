@@ -4,6 +4,7 @@ import { afterAll, describe, expect, test } from 'vitest'
 import { app } from '../src/app.js'
 import { env } from '../src/config/env.js'
 import { pool } from '../src/db/pool.js'
+import { deleteTestUsersByEmail } from './testCleanup.js'
 
 const dbUp = env.DATABASE_URL ? await pool.query('select 1').then(() => true, () => false) : false
 const authUp = Boolean(env.SUPABASE_URL && env.SUPABASE_SECRET_KEY)
@@ -12,23 +13,19 @@ const PASSWORD = 'Abcdefgh1!'
 const OWNER_EMAIL = `auth-test-owner-${Date.now()}@vietcamp.test`
 const SUSPENDED_EMAIL = `auth-test-suspended-${Date.now()}@vietcamp.test`
 
+afterAll(async () => {
+  if (dbUp && authUp) {
+    const admin = createClient(env.SUPABASE_URL!, env.SUPABASE_SECRET_KEY!)
+    await deleteTestUsersByEmail(pool, admin, [OWNER_EMAIL, SUSPENDED_EMAIL])
+  }
+  await pool.end()
+})
+
 if (dbUp && authUp) {
   await request(app).post('/api/v1/auth/register').send({ email: OWNER_EMAIL, password: PASSWORD, fullName: 'Auth Test Owner', role: 'owner' })
   await request(app).post('/api/v1/auth/register').send({ email: SUSPENDED_EMAIL, password: PASSWORD, fullName: 'Auth Test Suspended', role: 'camper' })
   await pool.query("update profiles set status = 'suspended' where email = $1", [SUSPENDED_EMAIL])
 }
-
-afterAll(async () => {
-  if (dbUp && authUp) {
-    const admin = createClient(env.SUPABASE_URL!, env.SUPABASE_SECRET_KEY!)
-    const { data } = await admin.auth.admin.listUsers()
-    for (const email of [OWNER_EMAIL, SUSPENDED_EMAIL]) {
-      const found = data.users.find((u) => u.email === email)
-      if (found) await admin.auth.admin.deleteUser(found.id)
-    }
-  }
-  await pool.end()
-})
 
 describe.skipIf(!dbUp || !authUp)('POST /api/v1/auth/login', () => {
   test('correct credentials -> 200 with the user, cookie set, no refresh token in the body', async () => {
@@ -86,9 +83,7 @@ describe.skipIf(!dbUp || !authUp)('POST /api/v1/auth/register', () => {
     expect(res.status).toBe(201)
 
     const admin = createClient(env.SUPABASE_URL!, env.SUPABASE_SECRET_KEY!)
-    const { data } = await admin.auth.admin.listUsers()
-    const created = data.users.find((u) => u.email === email)
-    if (created) await admin.auth.admin.deleteUser(created.id)
+    await deleteTestUsersByEmail(pool, admin, [email])
   })
 })
 

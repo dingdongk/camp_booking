@@ -5,6 +5,7 @@ import { pool } from '../src/db/pool.js'
 import { asUser } from '../src/db/tx.js'
 import { closeFinishedBookings } from '../src/jobs/closeFinishedBookings.js'
 import { reserve } from '../src/modules/bookings/capacity.js'
+import { deleteTestUsersByEmail } from './testCleanup.js'
 
 const dbUp = env.DATABASE_URL ? await pool.query('select 1').then(() => true, () => false) : false
 const authUp = Boolean(env.SUPABASE_URL && env.SUPABASE_SECRET_KEY)
@@ -27,12 +28,27 @@ let CAMPER1 = ''
 let CAMPER2 = ''
 let OWNER1 = ''
 let PINE_HILL = ''
+let EMAIL_CAMPER1 = ''
+let EMAIL_CAMPER2 = ''
+let EMAIL_OWNER1 = ''
+
+afterAll(async () => {
+  if (ready) {
+    await pool.query('delete from bookings where campsite_id = $1', [PINE_HILL])
+    await pool.query('delete from campsites where id = $1', [PINE_HILL])
+    await deleteTestUsersByEmail(pool, admin!, [EMAIL_CAMPER1, EMAIL_CAMPER2, EMAIL_OWNER1])
+  }
+  await pool.end()
+})
 
 if (ready) {
   const stamp = Date.now()
-  CAMPER1 = await createAccount(`core-db-camper1-${stamp}@vietcamp.test`, 'Core DB Camper 1', 'camper')
-  CAMPER2 = await createAccount(`core-db-camper2-${stamp}@vietcamp.test`, 'Core DB Camper 2', 'camper')
-  OWNER1 = await createAccount(`core-db-owner-${stamp}@vietcamp.test`, 'Core DB Owner', 'owner')
+  EMAIL_CAMPER1 = `core-db-camper1-${stamp}@vietcamp.test`
+  EMAIL_CAMPER2 = `core-db-camper2-${stamp}@vietcamp.test`
+  EMAIL_OWNER1 = `core-db-owner-${stamp}@vietcamp.test`
+  CAMPER1 = await createAccount(EMAIL_CAMPER1, 'Core DB Camper 1', 'camper')
+  CAMPER2 = await createAccount(EMAIL_CAMPER2, 'Core DB Camper 2', 'camper')
+  OWNER1 = await createAccount(EMAIL_OWNER1, 'Core DB Owner', 'owner')
   const { rows } = await pool.query(
     `insert into campsites (owner_id, name, province, address, latitude, longitude, category, base_price_vnd, max_capacity, listing_status)
      values ($1, 'Core DB Test Campsite', 'Lam Dong (Da Lat)', '1 Test Street', 11.95, 108.44, 'forest_mountain', 300000, 20, 'listed')
@@ -53,15 +69,6 @@ if (ready) {
     )
   }
 }
-
-afterAll(async () => {
-  if (ready) {
-    await pool.query('delete from bookings where campsite_id = $1', [PINE_HILL])
-    await pool.query('delete from campsites where id = $1', [PINE_HILL])
-    for (const id of [CAMPER1, CAMPER2, OWNER1]) await admin!.auth.admin.deleteUser(id)
-  }
-  await pool.end()
-})
 
 async function rolledBack<T>(fn: (c: import('pg').PoolClient) => Promise<T>): Promise<T> {
   const c = await pool.connect()
@@ -147,9 +154,10 @@ describe.skipIf(!ready)('database', () => {
         [PINE_HILL],
       )).rows[0].n
       const mismatch = (await c.query(`select count(*)::int n from campsite_day_inventory i
-          where i.booked <> (select coalesce(sum(b.guests), 0) from bookings b
+          where i.campsite_id = $1
+            and i.booked <> (select coalesce(sum(b.guests), 0) from bookings b
                               where b.campsite_id = i.campsite_id and i.day >= b.check_in and i.day < b.check_out
-                                and b.status in ('pending','confirmed','arrived','checked_in'))`)).rows[0].n
+                                and b.status in ('pending','confirmed','arrived','checked_in'))`, [PINE_HILL])).rows[0].n
       expect(closed).toBeGreaterThan(0)
       expect(left).toBe(0)
       expect(mismatch).toBe(0)

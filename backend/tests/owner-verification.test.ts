@@ -5,6 +5,7 @@ import { app } from '../src/app.js'
 import { env } from '../src/config/env.js'
 import { pool } from '../src/db/pool.js'
 import { removeFile } from '../src/db/storage.js'
+import { deleteTestUsersByEmail } from './testCleanup.js'
 
 const dbUp = env.DATABASE_URL ? await pool.query('select 1').then(() => true, () => false) : false
 const authUp = Boolean(env.SUPABASE_URL && env.SUPABASE_SECRET_KEY)
@@ -24,6 +25,24 @@ let campsiteId = ''
 const PDF_HEADER = Buffer.from('%PDF-1.4\n')
 const pdf = (size = 64) => Buffer.concat([PDF_HEADER, Buffer.alloc(size)]).toString('base64')
 const notAFile = () => Buffer.from('this is plain text, not a real document').toString('base64')
+
+afterAll(async () => {
+  if (ready && campsiteId) {
+    const { rows: docs } = await pool.query<{ storage_path: string }>(
+      `select vd.storage_path from verification_documents vd
+         join verification_requests vr on vr.id = vd.request_id
+        where vr.campsite_id = $1`,
+      [campsiteId],
+    )
+    for (const d of docs) await removeFile('verification-docs', d.storage_path).catch(() => {})
+    await pool.query('delete from campsites where id = $1', [campsiteId])
+  }
+  if (ready) {
+    const admin = createClient(env.SUPABASE_URL!, env.SUPABASE_SECRET_KEY!)
+    await deleteTestUsersByEmail(pool, admin, [EMAIL_OWNER_A, EMAIL_OWNER_B, EMAIL_CAMPER])
+  }
+  await pool.end()
+})
 
 if (ready) {
   await request(app).post('/api/v1/auth/register').send({ email: EMAIL_OWNER_A, password: PASSWORD, fullName: 'Owner A', role: 'owner' })
@@ -50,28 +69,6 @@ if (ready) {
   })
   campsiteId = created.body.id
 }
-
-afterAll(async () => {
-  if (ready && campsiteId) {
-    const { rows: docs } = await pool.query<{ storage_path: string }>(
-      `select vd.storage_path from verification_documents vd
-         join verification_requests vr on vr.id = vd.request_id
-        where vr.campsite_id = $1`,
-      [campsiteId],
-    )
-    for (const d of docs) await removeFile('verification-docs', d.storage_path).catch(() => {})
-    await pool.query('delete from campsites where id = $1', [campsiteId])
-  }
-  if (ready) {
-    const admin = createClient(env.SUPABASE_URL!, env.SUPABASE_SECRET_KEY!)
-    const { data } = await admin.auth.admin.listUsers()
-    for (const email of [EMAIL_OWNER_A, EMAIL_OWNER_B, EMAIL_CAMPER]) {
-      const found = data.users.find((u) => u.email === email)
-      if (found) await admin.auth.admin.deleteUser(found.id)
-    }
-  }
-  await pool.end()
-})
 
 const url = () => `/api/v1/owner/campsites/${campsiteId}/verification`
 

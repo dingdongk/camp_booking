@@ -5,6 +5,7 @@ import { app } from '../src/app.js'
 import { env } from '../src/config/env.js'
 import { pool } from '../src/db/pool.js'
 import { reserve } from '../src/modules/bookings/capacity.js'
+import { deleteTestUsersByEmail } from './testCleanup.js'
 
 const dbUp = env.DATABASE_URL ? await pool.query('select 1').then(() => true, () => false) : false
 const authUp = Boolean(env.SUPABASE_URL && env.SUPABASE_SECRET_KEY)
@@ -20,6 +21,18 @@ let tokenA = ''
 let tokenB = ''
 let tokenCamper = ''
 let campsiteId = ''
+
+afterAll(async () => {
+  if (ready) {
+    if (campsiteId) {
+      await pool.query('delete from bookings where campsite_id = $1', [campsiteId])
+      await pool.query('delete from campsites where id = $1', [campsiteId])
+    }
+    const admin = createClient(env.SUPABASE_URL!, env.SUPABASE_SECRET_KEY!)
+    await deleteTestUsersByEmail(pool, admin, [EMAIL_OWNER_A, EMAIL_OWNER_B, EMAIL_CAMPER])
+  }
+  await pool.end()
+})
 
 if (ready) {
   await request(app).post('/api/v1/auth/register').send({ email: EMAIL_OWNER_A, password: PASSWORD, fullName: 'Owner A', role: 'owner' })
@@ -46,22 +59,6 @@ if (ready) {
   })
   campsiteId = created.body.id
 }
-
-afterAll(async () => {
-  if (ready) {
-    if (campsiteId) {
-      await pool.query('delete from bookings where campsite_id = $1', [campsiteId])
-      await pool.query('delete from campsites where id = $1', [campsiteId])
-    }
-    const admin = createClient(env.SUPABASE_URL!, env.SUPABASE_SECRET_KEY!)
-    const { data } = await admin.auth.admin.listUsers()
-    for (const email of [EMAIL_OWNER_A, EMAIL_OWNER_B, EMAIL_CAMPER]) {
-      const found = data.users.find((u) => u.email === email)
-      if (found) await admin.auth.admin.deleteUser(found.id)
-    }
-  }
-  await pool.end()
-})
 
 async function vnDay(offset: number): Promise<string> {
   return (await pool.query(`select (vn_today() + $1::int)::text d`, [offset])).rows[0].d as string

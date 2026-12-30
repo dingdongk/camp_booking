@@ -6,6 +6,7 @@ import { env } from '../src/config/env.js'
 import { pool } from '../src/db/pool.js'
 import { release, reserve } from '../src/modules/bookings/capacity.js'
 import { removeFile } from '../src/db/storage.js'
+import { deleteTestUsersByEmail } from './testCleanup.js'
 
 const dbUp = env.DATABASE_URL ? await pool.query('select 1').then(() => true, () => false) : false
 const authUp = Boolean(env.SUPABASE_URL && env.SUPABASE_SECRET_KEY)
@@ -42,6 +43,18 @@ async function registerOwner(label: string): Promise<{ token: string; email: str
   return { token: login.body.accessToken, email }
 }
 
+afterAll(async () => {
+  if (ready) {
+    if (campsiteId) {
+      await pool.query('delete from bookings where campsite_id = $1', [campsiteId])
+      await pool.query('delete from campsites where id = $1', [campsiteId])
+    }
+    const admin = createClient(env.SUPABASE_URL!, env.SUPABASE_SECRET_KEY!)
+    await deleteTestUsersByEmail(pool, admin, [EMAIL_OWNER_A, EMAIL_OWNER_B, EMAIL_CAMPER])
+  }
+  await pool.end()
+})
+
 if (ready) {
   await request(app).post('/api/v1/auth/register').send({ email: EMAIL_OWNER_A, password: PASSWORD, fullName: 'Owner A', role: 'owner' })
   await request(app).post('/api/v1/auth/register').send({ email: EMAIL_OWNER_B, password: PASSWORD, fullName: 'Owner B', role: 'owner' })
@@ -53,22 +66,6 @@ if (ready) {
   tokenB = loginB.body.accessToken
   tokenCamper = loginCamper.body.accessToken
 }
-
-afterAll(async () => {
-  if (ready) {
-    if (campsiteId) {
-      await pool.query('delete from bookings where campsite_id = $1', [campsiteId])
-      await pool.query('delete from campsites where id = $1', [campsiteId])
-    }
-    const admin = createClient(env.SUPABASE_URL!, env.SUPABASE_SECRET_KEY!)
-    const { data } = await admin.auth.admin.listUsers()
-    for (const email of [EMAIL_OWNER_A, EMAIL_OWNER_B, EMAIL_CAMPER]) {
-      const found = data.users.find((u) => u.email === email)
-      if (found) await admin.auth.admin.deleteUser(found.id)
-    }
-  }
-  await pool.end()
-})
 
 describe.skipIf(!ready)('GET /api/v1/owner/campsites/options', () => {
   test('returns provinces, categories and amenities split by kind', async () => {
@@ -319,11 +316,7 @@ describe.skipIf(!ready)('campsite photo upload (base64 embedded in the save requ
     if (photoCampsiteIds.length) await pool.query('delete from campsites where id = any($1)', [photoCampsiteIds])
     if (photoOwnerEmails.length) {
       const admin = createClient(env.SUPABASE_URL!, env.SUPABASE_SECRET_KEY!)
-      const { data } = await admin.auth.admin.listUsers()
-      for (const email of photoOwnerEmails) {
-        const found = data.users.find((u) => u.email === email)
-        if (found) await admin.auth.admin.deleteUser(found.id)
-      }
+      await deleteTestUsersByEmail(pool, admin, photoOwnerEmails)
     }
   })
 

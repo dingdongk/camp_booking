@@ -75,7 +75,7 @@ def test_concurrent_requests_forward_isolated_ids_to_backend(monkeypatch, record
 
     @fixture.get('/tool')
     async def call_tool():
-        return await tools.search_campsites(province='private-province')
+        return await tools.get_availability('11111111-1111-4111-8111-111111111111', 'private-date', '2026-01-02')
 
     async def run():
         async with httpx.AsyncClient(base_url='https://backend.example', transport=httpx.MockTransport(backend)) as backend_client:
@@ -95,13 +95,13 @@ def test_concurrent_requests_forward_isolated_ids_to_backend(monkeypatch, record
     assert len(tool_records) == 4
     for trace in seen:
         assert len([r for r in tool_records if r.fields['requestId'] == trace]) == 2
-    assert 'private-province' not in ''.join(JsonFormatter().format(r) for r in tool_records)
+    assert 'private-date' not in ''.join(JsonFormatter().format(r) for r in tool_records)
 
 
 def test_standalone_failures_are_logged_and_context_is_reset(monkeypatch, records):
     monkeypatch.setattr(tools, '_client', None)
     monkeypatch.delenv('BACKEND_URL', raising=False)
-    result = asyncio.run(tools.search_campsites())
+    result = asyncio.run(tools.get_campsite('11111111-1111-4111-8111-111111111111'))
     assert result['error']
     assert request_id_context.get() is None
     failed = next(r for r in records if r.getMessage() == 'tool.failed')

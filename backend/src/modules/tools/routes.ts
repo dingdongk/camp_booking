@@ -1,14 +1,26 @@
 import { Router } from 'express'
 import { requireToolToken } from '../../middleware/toolAuth.js'
 import { validate } from '../../middleware/validate.js'
-import { availabilityQuery, campsiteIdParams, searchCampsitesQuery } from './schemas.js'
-import { getAvailability, getCampsite, searchCampsites } from './service.js'
+import { availabilityQuery, campsiteIdParams, hydrateBody, resolveChunksBody, searchCampsitesQuery, searchCandidatesBody } from './schemas.js'
+import { getAvailability, getCampsite, hydrateCampsites, resolveCampsiteChunks, searchCampsites, searchCandidates } from './service.js'
 
 export const toolsRouter = Router()
 toolsRouter.use(requireToolToken)
 
 toolsRouter.get('/search-campsites', validate({ query: searchCampsitesQuery }), async (req, res) => {
   res.json(await searchCampsites(req.query as Record<string, string>))
+})
+
+toolsRouter.post('/search-candidates', validate({ body: searchCandidatesBody }), async (req, res) => {
+  res.json(await searchCandidates(req.body))
+})
+
+toolsRouter.post('/campsite-chunks/resolve', validate({ body: resolveChunksBody }), async (req, res) => {
+  res.json(await resolveCampsiteChunks(req.body.ids))
+})
+
+toolsRouter.post('/campsites/hydrate', validate({ body: hydrateBody }), async (req, res) => {
+  res.json(await hydrateCampsites(req.body.campsiteIds, req.body.conditions))
 })
 
 toolsRouter.get('/campsites/:id', validate({ params: campsiteIdParams }), async (req, res) => {

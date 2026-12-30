@@ -1,6 +1,7 @@
 import { asUser } from '../../db/tx.js'
 import { httpError } from '../../utils/errors.js'
 import { listMyBookings } from '../camper/bookings.service.js'
+import { syncCampsiteMetadata } from '../search-index/service.js'
 
 const REVIEW_WRITE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000
 const REVIEW_EDIT_WINDOW_MS = 30 * 24 * 60 * 60 * 1000
@@ -89,14 +90,15 @@ export async function createReview(camperId: string, input: ReviewInput & { book
        returning id`,
       [input.bookingId, booking.campsite_id, camperId, input.rating, input.cleanliness, input.infrastructure, input.body],
     )
+    syncCampsiteMetadata(booking.campsite_id)
     return { id: inserted[0]!.id }
   })
 }
 
 export async function updateReview(camperId: string, reviewId: string, input: ReviewInput) {
   return asUser(camperId, async (client) => {
-    const { rows } = await client.query<{ created_at: Date }>(
-      `select created_at from reviews where id = $1 and author_id = $2 and status <> 'deleted'`,
+    const { rows } = await client.query<{ campsite_id: string; created_at: Date }>(
+      `select campsite_id, created_at from reviews where id = $1 and author_id = $2 and status <> 'deleted'`,
       [reviewId, camperId],
     )
     const review = rows[0]
@@ -109,17 +111,19 @@ export async function updateReview(camperId: string, reviewId: string, input: Re
       `update reviews set rating = $1, cleanliness = $2, infrastructure = $3, body = $4 where id = $5`,
       [input.rating, input.cleanliness, input.infrastructure, input.body, reviewId],
     )
+    syncCampsiteMetadata(review.campsite_id)
     return { ok: true }
   })
 }
 
 export async function deleteReview(camperId: string, reviewId: string) {
   return asUser(camperId, async (client) => {
-    const result = await client.query(
-      `update reviews set status = 'deleted' where id = $1 and author_id = $2 and status <> 'deleted'`,
+    const result = await client.query<{ campsite_id: string }>(
+      `update reviews set status = 'deleted' where id = $1 and author_id = $2 and status <> 'deleted' returning campsite_id`,
       [reviewId, camperId],
     )
     if (result.rowCount === 0) throw httpError(404, 'not_found', 'Review not found.')
+    syncCampsiteMetadata(result.rows[0]!.campsite_id)
     return { ok: true }
   })
 }

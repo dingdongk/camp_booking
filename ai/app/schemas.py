@@ -13,7 +13,15 @@ class ChatRequest(BaseModel):
     message: str
 
 
+class CampsiteHighlight(BaseModel):
+    campsite_id: str
+    highlight: str
+
+
 class ChatResponse(BaseModel):
     reply: str
     filters: dict = {}
     campsite_ids: list[str] = []
+    campsite_highlights: dict[str, str] = {}
+    tool_calls: list[dict] = []
+    search_calls: list[dict] = []

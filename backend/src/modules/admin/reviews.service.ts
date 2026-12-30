@@ -1,5 +1,6 @@
 import { pool } from '../../db/pool.js'
 import { httpError } from '../../utils/errors.js'
+import { syncCampsiteMetadata } from '../search-index/service.js'
 import type { AdminReview, AdminReviewAction } from './reviews.schemas.js'
 
 type ReviewRow = Omit<AdminReview, 'date'> & { date: Date }
@@ -30,12 +31,16 @@ const CHANGES = {
 
 export async function moderateReview(adminId: string, id: string, input: AdminReviewAction) {
   const change = CHANGES[input.action]
-  const { rowCount } = await pool.query(`
+  const { rows, rowCount } = await pool.query<{ campsite_id: string }>(`
     update reviews
        set moderated_by = $2, moderation_note = coalesce($3::text, moderation_note), ${change.fields}
      where id = $1 and updated_at = $4::timestamptz and ${change.condition}
+     returning campsite_id
   `, [id, adminId, input.note ?? null, input.version])
-  if (rowCount) return
+  if (rowCount) {
+    syncCampsiteMetadata(rows[0]!.campsite_id)
+    return
+  }
 
   const result = await pool.query('select 1 from reviews where id = $1', [id])
   if (!result.rowCount) throw httpError(404, 'not_found', 'Review not found.')

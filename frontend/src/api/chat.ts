@@ -1,6 +1,40 @@
+import type { CampsiteSummary } from '../types/models'
+import { api } from './client'
+
 export interface ChatMessage {
   who: 'bot' | 'usr'
   text: string
+  campsites?: (CampsiteSummary & { highlight?: string })[]
+}
+
+export interface ChatTurn {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export interface SendChatMessageResult {
+  reply: string
+  sessionId?: string
+  campsite_ids: string[]
+  campsite_highlights: Record<string, string>
+}
+
+export async function sendChatMessage(input: {
+  message: string
+  isCamper: boolean
+  sessionId?: string
+  history?: ChatTurn[]
+}): Promise<SendChatMessageResult> {
+  if (input.isCamper) {
+    return api<SendChatMessageResult>('/chat', {
+      method: 'POST',
+      body: JSON.stringify({ sessionId: input.sessionId, message: input.message }),
+    })
+  }
+  return api<SendChatMessageResult>('/chat/guest', {
+    method: 'POST',
+    body: JSON.stringify({ message: input.message, history: input.history ?? [] }),
+  })
 }
 
 export const CHAT_SUGGESTIONS = [

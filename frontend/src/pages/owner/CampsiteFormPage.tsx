@@ -106,6 +106,7 @@ export default function CampsiteFormPage() {
 
   function validateFields(): string | null {
     if (!c.name.trim()) return 'Campsite name is required.'
+    if (!c.desc.trim()) return 'Short description is required.'
     if (!c.prov.trim()) return 'Province / city is required.'
     if (!c.addr.trim()) return 'Full address is required.'
     if (!c.lat.trim() || Number.isNaN(lat) || lat < -90 || lat > 90) return 'Latitude is required and must be between -90 and 90.'

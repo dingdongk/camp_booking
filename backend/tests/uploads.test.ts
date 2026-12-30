@@ -4,6 +4,7 @@ import { afterAll, describe, expect, test } from 'vitest'
 import { app } from '../src/app.js'
 import { env } from '../src/config/env.js'
 import { pool } from '../src/db/pool.js'
+import { deleteTestUsersByEmail } from './testCleanup.js'
 import { putFile, removeFile } from '../src/db/storage.js'
 
 const dbUp = env.DATABASE_URL ? await pool.query('select 1').then(() => true, () => false) : false
@@ -18,6 +19,15 @@ let tokenB = ''
 let userIdA = ''
 const createdFiles: { bucket: string; path: string }[] = []
 
+afterAll(async () => {
+  if (dbUp && authUp) {
+    for (const f of createdFiles) await removeFile(f.bucket, f.path).catch(() => {})
+    const admin = createClient(env.SUPABASE_URL!, env.SUPABASE_SECRET_KEY!)
+    await deleteTestUsersByEmail(pool, admin, [EMAIL_A, EMAIL_B])
+  }
+  await pool.end()
+})
+
 if (dbUp && authUp) {
   await request(app).post('/api/v1/auth/register').send({ email: EMAIL_A, password: PASSWORD, fullName: 'Uploads Test A', role: 'camper' })
   await request(app).post('/api/v1/auth/register').send({ email: EMAIL_B, password: PASSWORD, fullName: 'Uploads Test B', role: 'camper' })
@@ -27,19 +37,6 @@ if (dbUp && authUp) {
   tokenB = loginB.body.accessToken
   userIdA = loginA.body.user.id
 }
-
-afterAll(async () => {
-  if (dbUp && authUp) {
-    for (const f of createdFiles) await removeFile(f.bucket, f.path).catch(() => {})
-    const admin = createClient(env.SUPABASE_URL!, env.SUPABASE_SECRET_KEY!)
-    const { data } = await admin.auth.admin.listUsers()
-    for (const email of [EMAIL_A, EMAIL_B]) {
-      const found = data.users.find((u) => u.email === email)
-      if (found) await admin.auth.admin.deleteUser(found.id)
-    }
-  }
-  await pool.end()
-})
 
 const PDF_HEADER = Buffer.from('%PDF-1.4\n')
 const pdf = (size = 64) => Buffer.concat([PDF_HEADER, Buffer.alloc(size)])
