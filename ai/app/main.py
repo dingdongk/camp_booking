@@ -11,8 +11,6 @@ from app.config import get_ai_service_token
 from app.logging_config import RequestLoggingMiddleware, log, request_id_context
 from app.runner import run_chat
 from app.schemas import ChatRequest, ChatResponse
-from app.search import hybrid_search
-from app.search_schemas import SearchCampsitesInput, SearchCampsitesOutput
 from app.vertex_search import close_vertex_search, get_vertex_search
 
 
@@ -22,7 +20,7 @@ async def lifespan(_app: FastAPI):
     await close_vertex_search()
 
 
-app = FastAPI(title="VietCamp AI service", lifespan=lifespan)
+app = FastAPI(title="VietCamp AI service", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(RequestLoggingMiddleware)
 
 bearer = HTTPBearer(auto_error=False)
@@ -58,18 +56,13 @@ class CheckChunksStatus(BaseModel):
     ids: list[UUID]
 
 
-@app.post(
-    "/internal/index/campsite-chunks",
-    dependencies=[Depends(require_backend_token)],
-    tags=["Chunk indexing"],
-    summary="Embed and vector-index the given campsite chunks",
-    description="WP22: embeds `embedding_text` per chunk (RETRIEVAL_DOCUMENT, autoTruncate=false) "
-                "and writes a vector-only data object (no `data` payload - content/mapping stay in "
-                "PostgreSQL). Per-chunk failures do not fail the whole batch; check `indexed` on "
-                "each result.",
-    responses={401: {"description": "Missing or incorrect AI_SERVICE_TOKEN"},
-               503: {"description": "Vertex configuration/service unavailable"}},
-)
+class CampsiteMetadata(BaseModel):
+    campsite_id: UUID
+    chunk_ids: list[UUID]
+    metadata: dict
+
+
+@app.post("/internal/index/campsite-chunks", dependencies=[Depends(require_backend_token)])
 async def index_campsite_chunks(body: IndexCampsiteChunks):
     try:
         service = await get_vertex_search()
@@ -90,6 +83,9 @@ async def index_campsite_chunks(body: IndexCampsiteChunks):
 
     results = []
     for chunk, (vector, token_count, truncated) in zip(body.chunks, embeddings):
+        if truncated:
+            log("warn", "index.chunk.truncated", requestId=request_id_context.get(),
+                campsiteId=str(body.campsite_id), chunkId=str(chunk.id), tokenCount=token_count)
         try:
             await service.upsert_vector_only(str(chunk.id), vector)
             results.append({
@@ -101,15 +97,17 @@ async def index_campsite_chunks(body: IndexCampsiteChunks):
                 campsiteId=str(body.campsite_id), chunkId=str(chunk.id),
                 errorCode="vertex_index_unavailable", errorType=type(error).__name__)
             results.append({"id": str(chunk.id), "hash": chunk.embedding_input_hash, "indexed": False, "error": "embedding_failed"})
+
+    indexed = sum(1 for r in results if r["indexed"])
+    total_tokens = sum(r.get("tokenCount") or 0 for r in results)
+    truncated_ids = [r["id"] for r in results if r.get("truncated")]
+    log("info", "index.batch.completed", requestId=request_id_context.get(),
+        campsiteId=str(body.campsite_id), chunkCount=len(results), indexed=indexed,
+        failed=len(results) - indexed, totalTokens=total_tokens, truncatedChunkIds=truncated_ids)
     return {"results": results}
 
 
-@app.post(
-    "/internal/index/campsite-chunks/status",
-    dependencies=[Depends(require_backend_token)],
-    tags=["Chunk indexing"],
-    summary="Check which chunk vectors actually exist on Vector Search",
-)
+@app.post("/internal/index/campsite-chunks/status", dependencies=[Depends(require_backend_token)])
 async def check_campsite_chunks_status(body: CheckChunksStatus):
     try:
         service = await get_vertex_search()
@@ -121,12 +119,7 @@ async def check_campsite_chunks_status(body: CheckChunksStatus):
     return {"results": results}
 
 
-@app.delete(
-    "/internal/index/campsite-chunks/{chunk_id}",
-    dependencies=[Depends(require_backend_token)],
-    tags=["Chunk indexing"],
-    summary="Delete one chunk's vector (idempotent)",
-)
+@app.delete("/internal/index/campsite-chunks/{chunk_id}", dependencies=[Depends(require_backend_token)])
 async def delete_campsite_chunk(chunk_id: UUID):
     try:
         service = await get_vertex_search()
@@ -138,34 +131,33 @@ async def delete_campsite_chunk(chunk_id: UUID):
     return {"ok": True}
 
 
-@app.post(
-    "/internal/search/campsites",
-    dependencies=[Depends(require_backend_token)],
-    tags=["Hybrid search"],
-    summary="WP23: structured hybrid campsite search, no LLM involved",
-    response_model=SearchCampsitesOutput,
-    responses={401: {"description": "Missing or incorrect AI_SERVICE_TOKEN"},
-               503: {"description": "Dependency (backend or Vertex AI) unavailable"}},
-)
-async def search_campsites_endpoint(body: SearchCampsitesInput):
+@app.post("/internal/index/campsite-metadata", dependencies=[Depends(require_backend_token)])
+async def index_campsite_metadata(body: CampsiteMetadata):
     try:
-        vertex = await get_vertex_search()
-        return await hybrid_search(body, vertex)
+        service = await get_vertex_search()
     except Exception as error:
-        log("error", "search.unavailable", requestId=request_id_context.get(),
-            errorCode="search_unavailable", errorType=type(error).__name__)
-        raise HTTPException(status_code=503, detail="Campsite search is unavailable.") from None
+        log("error", "index.unavailable", requestId=request_id_context.get(),
+            campsiteId=str(body.campsite_id), errorCode="vertex_config_invalid", errorType=type(error).__name__)
+        raise HTTPException(status_code=503, detail="Campsite metadata indexing is unavailable.") from None
+
+    results = []
+    for chunk_id in body.chunk_ids:
+        try:
+            await service.upsert_metadata(str(chunk_id), body.metadata)
+            results.append({"id": str(chunk_id), "indexed": True})
+        except Exception as error:
+            log("error", "index.metadata.failed", requestId=request_id_context.get(),
+                campsiteId=str(body.campsite_id), chunkId=str(chunk_id),
+                errorCode="vertex_index_unavailable", errorType=type(error).__name__)
+            results.append({"id": str(chunk_id), "indexed": False, "error": "metadata_write_failed"})
+
+    indexed = sum(1 for r in results if r["indexed"])
+    log("info", "index.metadata.completed", requestId=request_id_context.get(),
+        campsiteId=str(body.campsite_id), chunkCount=len(results), indexed=indexed, failed=len(results) - indexed)
+    return {"results": results}
 
 
-@app.post(
-    "/internal/chat",
-    dependencies=[Depends(require_backend_token)],
-    tags=["Hybrid search"],
-    summary="WP23: ADK agent chat turn backed by hybrid campsite search",
-    response_model=ChatResponse,
-    responses={401: {"description": "Missing or incorrect AI_SERVICE_TOKEN"},
-               503: {"description": "The ADK agent or a dependency is unavailable"}},
-)
+@app.post("/internal/chat", dependencies=[Depends(require_backend_token)], response_model=ChatResponse)
 async def chat_endpoint(body: ChatRequest):
     try:
         result = await run_chat(body.user_id, [turn.model_dump() for turn in body.history], body.message)

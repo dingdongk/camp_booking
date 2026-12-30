@@ -1,29 +1,29 @@
-import { randomUUID } from 'node:crypto'
 import { Router } from 'express'
 import { env } from '../../config/env.js'
-import { httpError } from '../../utils/errors.js'
+import { auth } from '../../middleware/auth.js'
+import { validate } from '../../middleware/validate.js'
+import { log } from '../../utils/logger.js'
+import { camperChatBody, guestChatBody } from './schemas.js'
+import { callAi, callAiAndPersist, getOrCreateSession } from './service.js'
 
 export const chatRouter = Router()
 
-chatRouter.post('/', async (req, res) => {
-  if (!env.AI_SERVICE_URL || !env.AI_SERVICE_TOKEN) {
-    throw httpError(503, 'ai_service_not_configured', 'AI_SERVICE_URL/AI_SERVICE_TOKEN are not configured.')
-  }
-  let response: Response
-  try {
-    response = await fetch(`${env.AI_SERVICE_URL.replace(/\/$/, '')}/internal/chat`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${env.AI_SERVICE_TOKEN}`, 'Content-Type': 'application/json', 'X-Request-ID': randomUUID() },
-      body: JSON.stringify({
-        user_id: 'swagger-test', session_id: randomUUID(),
-        history: req.body?.history ?? [], message: req.body?.message,
-      }),
-      signal: AbortSignal.timeout(35000),
-    })
-  } catch {
-    throw httpError(503, 'ai_unavailable', 'The AI service could not be reached.')
-  }
-  const data = await response.json()
-  if (!response.ok) throw httpError(response.status, 'ai_error', JSON.stringify(data))
-  res.json(data)
+chatRouter.post('/', auth, validate({ body: camperChatBody }), async (req, res) => {
+  const userId = req.user!.id
+  log('info', 'chat.message_received', { requestId: req.requestId, message: req.body.message })
+  const sessionId = await getOrCreateSession(userId, req.body.sessionId)
+  const result = await callAiAndPersist(userId, sessionId, req.body.message)
+  log('info', 'chat.reply_received', { requestId: req.requestId, reply: result.reply })
+  const { reply, filters, campsite_ids, campsite_highlights, ...debug } = result
+  res.json({ reply, filters, campsite_ids, campsite_highlights, sessionId, ...debug })
+})
+
+export const guestChatRouter = Router()
+
+guestChatRouter.post('/guest', validate({ body: guestChatBody }), async (req, res) => {
+  log('info', 'chat.message_received', { requestId: req.requestId, message: req.body.message })
+  const history = req.body.history.slice(-env.CHAT_HISTORY_MAX_MESSAGES)
+  const result = await callAi(history, req.body.message)
+  log('info', 'chat.reply_received', { requestId: req.requestId, reply: result.reply })
+  res.json(result)
 })

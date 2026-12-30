@@ -5,6 +5,7 @@ import { app } from '../src/app.js'
 import { env } from '../src/config/env.js'
 import { pool } from '../src/db/pool.js'
 import { removeFile } from '../src/db/storage.js'
+import { deleteTestUsersByEmail } from './testCleanup.js'
 
 const dbUp = env.DATABASE_URL ? await pool.query('select 1').then(() => true, () => false) : false
 const authUp = Boolean(env.SUPABASE_URL && env.SUPABASE_SECRET_KEY)
@@ -27,6 +28,21 @@ const PNG = Buffer.from(
   'base64',
 )
 
+afterAll(async () => {
+  if (ready) {
+    const { rows } = await pool.query(
+      `select op.logo_path from owner_profiles op
+         join profiles p on p.id = op.user_id
+        where p.email = any($1) and op.logo_path is not null`,
+      [[EMAIL_OWNER_A, EMAIL_OWNER_B]],
+    )
+    for (const row of rows) await removeFile('campsite-photos', row.logo_path).catch(() => {})
+    const admin = createClient(env.SUPABASE_URL!, env.SUPABASE_SECRET_KEY!)
+    await deleteTestUsersByEmail(pool, admin, [EMAIL_OWNER_A, EMAIL_OWNER_B, EMAIL_CAMPER])
+  }
+  await pool.end()
+})
+
 if (ready) {
   await request(app).post('/api/v1/auth/register').send({ email: EMAIL_OWNER_A, password: PASSWORD, fullName: 'Profile Owner A', role: 'owner' })
   await request(app).post('/api/v1/auth/register').send({ email: EMAIL_OWNER_B, password: PASSWORD, fullName: 'Profile Owner B', role: 'owner' })
@@ -37,19 +53,6 @@ if (ready) {
   tokenB = (await request(app).post('/api/v1/auth/login').send({ email: EMAIL_OWNER_B, password: PASSWORD })).body.accessToken
   tokenCamper = (await request(app).post('/api/v1/auth/login').send({ email: EMAIL_CAMPER, password: PASSWORD })).body.accessToken
 }
-
-afterAll(async () => {
-  if (ready) {
-    if (logoPath) await removeFile('campsite-photos', logoPath).catch(() => {})
-    const admin = createClient(env.SUPABASE_URL!, env.SUPABASE_SECRET_KEY!)
-    const { data } = await admin.auth.admin.listUsers()
-    for (const email of [EMAIL_OWNER_A, EMAIL_OWNER_B, EMAIL_CAMPER]) {
-      const found = data.users.find((u) => u.email === email)
-      if (found) await admin.auth.admin.deleteUser(found.id)
-    }
-  }
-  await pool.end()
-})
 
 const validBody = {
   fullName: 'Updated Owner Name',

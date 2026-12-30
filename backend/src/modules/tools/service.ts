@@ -115,11 +115,14 @@ type ResolvedChunkRow = {
   section_key: string
   chunk_index: number
   content: string
+  embedding_text: string
+  campsite_name: string
 }
 
 export async function resolveCampsiteChunks(ids: string[]) {
   const { rows } = await pool.query<ResolvedChunkRow>(
-    `select s.id, s.campsite_id, s.segment_type, s.section_key, s.chunk_index, s.content
+    `select s.id, s.campsite_id, s.segment_type, s.section_key, s.chunk_index, s.content, s.embedding_text,
+            c.name as campsite_name
        from campsite_search_chunks s
        join campsites c on c.id = s.campsite_id
       where s.id = any($1)
@@ -136,15 +139,14 @@ export async function resolveCampsiteChunks(ids: string[]) {
       sectionKey: r.section_key,
       chunkIndex: r.chunk_index,
       content: r.content,
+      embeddingText: r.embedding_text,
+      campsiteName: r.campsite_name,
     })),
   }
 }
 
 const NUMERIC_OP_SYMBOL: Record<string, string> = { eq: '=', lt: '<', lte: '<=', gt: '>', gte: '>=' }
 
-/** Maps one validated DSL condition to a static SQL boolean fragment + bind params. The column
- * name always comes from `condition.field`, one of the enum literals zod already validated, never
- * raw user text, so it is safe to interpolate directly as an identifier. */
 function compileCondition(condition: Condition, params: unknown[]): { passedSql: string; actualSql: string } {
   switch (condition.field) {
     case 'base_price_vnd':
@@ -191,6 +193,7 @@ export async function searchCandidates(body: { lexicalTerms?: string[]; conditio
   const params: unknown[] = []
   const where: string[] = []
   let rankSql = 'null'
+  let headlineSql = 'null'
 
   if (body.lexicalTerms?.length) {
     const queryParts = body.lexicalTerms.map((term) => {
@@ -198,9 +201,10 @@ export async function searchCandidates(body: { lexicalTerms?: string[]; conditio
       return `plainto_tsquery('simple', $${params.length})`
     })
     const combined = `(${queryParts.join(' || ')})`
-    const vector = `to_tsvector('simple', coalesce(name,'') || ' ' || coalesce(description,''))`
+    const vector = `to_tsvector('simple', coalesce(description,''))`
     where.push(`${vector} @@ ${combined}`)
     rankSql = `ts_rank(${vector}, ${combined})`
+    headlineSql = `ts_headline('simple', coalesce(description,''), ${combined})`
   }
 
   for (const condition of body.conditions ?? []) {
@@ -209,11 +213,18 @@ export async function searchCandidates(body: { lexicalTerms?: string[]; conditio
 
   const whereSql = where.length ? `where ${where.join(' and ')}` : ''
   const orderSql = body.lexicalTerms?.length ? `${rankSql} desc` : 'is_verified desc, review_count desc'
-  const { rows } = await pool.query<{ id: string; lexical_rank: string | null }>(
-    `select id, ${rankSql} as lexical_rank from public_campsites ${whereSql} order by ${orderSql} limit ${CANDIDATE_LIMIT}`,
+  const { rows } = await pool.query<{ id: string; name: string; lexical_rank: string | null; matched_text: string | null }>(
+    `select id, name, ${rankSql} as lexical_rank, ${headlineSql} as matched_text from public_campsites ${whereSql} order by ${orderSql} limit ${CANDIDATE_LIMIT}`,
     params,
   )
-  return { candidates: rows.map((r) => ({ campsiteId: r.id, lexicalRank: r.lexical_rank === null ? null : Number(r.lexical_rank) })) }
+  return {
+    candidates: rows.map((r) => ({
+      campsiteId: r.id,
+      lexicalRank: r.lexical_rank === null ? null : Number(r.lexical_rank),
+      name: r.name,
+      matchedText: r.matched_text,
+    })),
+  }
 }
 
 export async function hydrateCampsites(campsiteIds: string[], conditions: Condition[] = []) {

@@ -2,6 +2,16 @@ import re
 from uuid import UUID
 
 from app.logging_config import log, request_id_context
+
+_search_calls_by_request: dict[str, list] = {}
+
+
+def start_search_calls(request_id: str) -> None:
+    _search_calls_by_request[request_id] = []
+
+
+def pop_search_calls(request_id: str) -> list:
+    return _search_calls_by_request.pop(request_id, [])
 from app.search_schemas import CampsiteResult, ConditionCheck, CurrentFacts, MatchedEvidence, SearchCampsitesInput, SearchCampsitesOutput
 from app.tools import _get_client
 from app.vertex_search import VertexSearch
@@ -53,6 +63,35 @@ def _condition_dicts(search_input: SearchCampsitesInput) -> list[dict]:
     return [condition.model_dump(exclude_none=True) for condition in search_input.conditions]
 
 
+_NUMERIC_OP_SYMBOL = {"eq": "$eq", "lt": "$lt", "lte": "$lte", "gt": "$gt", "gte": "$gte"}
+
+
+def _condition_filter(condition: dict) -> dict:
+    field, op = condition["field"], condition["op"]
+    if op == "between":
+        return {"$and": [{field: {"$gte": condition["min"]}}, {field: {"$lte": condition["max"]}}]}
+    if op in _NUMERIC_OP_SYMBOL:
+        return {field: {_NUMERIC_OP_SYMBOL[op]: condition["value"]}}
+    if op == "in":
+        return {field: {"$in": condition["values"]}}
+    if op == "contains_all":
+        return {field: {"$all": condition["values"]}}
+    if op == "contains_any":
+        return {field: {"$in": condition["values"]}}
+    if op == "contains_none":
+        return {"$not": {field: {"$in": condition["values"]}}}
+    raise ValueError(f"Unsupported condition operator: {op}")
+
+
+def _build_gcp_filter(conditions: list[dict]) -> dict | None:
+    filters = [_condition_filter(c) for c in conditions]
+    if not filters:
+        return None
+    if len(filters) == 1:
+        return filters[0]
+    return {"$and": filters}
+
+
 def _rrf_combine(lexical_ids: list[str], semantic_ids: list[str]) -> list[str]:
     scores: dict[str, float] = {}
     for rank, campsite_id in enumerate(lexical_ids):
@@ -62,13 +101,20 @@ def _rrf_combine(lexical_ids: list[str], semantic_ids: list[str]) -> list[str]:
     return sorted(scores, key=lambda campsite_id: scores[campsite_id], reverse=True)[:CANDIDATE_LIMIT]
 
 
-async def _semantic_candidates(vertex: VertexSearch, semantic_query: str) -> tuple[list[str], dict[str, list[dict]]]:
-    vector = await vertex.embed_query(semantic_query)
-    chunk_hits = await vertex.search_chunks(vector, top_k=SEMANTIC_TOP_K)
+async def _semantic_candidates(vertex: VertexSearch, description_query: str, conditions: list[dict]) -> tuple[list[str], dict[str, list[dict]], list[dict], dict]:
+    vector, embedding_info = await vertex.embed_query(description_query)
+    chunk_hits = await vertex.search_chunks(vector, top_k=SEMANTIC_TOP_K, filter=_build_gcp_filter(conditions))
     if not chunk_hits:
-        return [], {}
+        return [], {}, [], embedding_info
+    distance_by_chunk_id = dict(chunk_hits)
     chunk_ids = [chunk_id for chunk_id, _distance in chunk_hits]
     resolved = await _post("/internal/tools/campsite-chunks/resolve", {"ids": chunk_ids})
+    resolved_chunks = [
+        {"chunkId": c["id"], "distance": distance_by_chunk_id.get(c["id"]), "campsiteId": c["campsiteId"],
+         "campsiteName": c["campsiteName"], "embeddingText": c["embeddingText"]}
+        for c in resolved["chunks"]
+    ]
+    log("info", "search.chunks_resolved", requestId=request_id_context.get(), chunks=resolved_chunks)
     chunks_by_id = {chunk["id"]: chunk for chunk in resolved["chunks"]}
 
     campsite_order: list[str] = []
@@ -87,58 +133,111 @@ async def _semantic_candidates(vertex: VertexSearch, semantic_query: str) -> tup
             seen_content[campsite_id].add(chunk["content"])
             evidence_by_campsite[campsite_id].append(chunk)
     log("info", "search.semantic_completed", requestId=request_id_context.get(), campsiteIds=campsite_order, count=len(campsite_order))
-    return campsite_order, evidence_by_campsite
+    return campsite_order, evidence_by_campsite, resolved_chunks, embedding_info
 
 
 async def hybrid_search(search_input: SearchCampsitesInput, vertex: VertexSearch) -> SearchCampsitesOutput:
     request_id = request_id_context.get() or ""
-    lexical_terms = search_input.lexical_terms if search_input.lexical_terms else _fallback_lexical_terms(search_input.q)
     conditions = _condition_dicts(search_input)
-    log("info", "search.started", requestId=request_id, query=search_input.q,
-        semanticQuery=search_input.semantic_query, conditions=conditions)
+
+    if not search_input.description_query.strip():
+        return await _structured_only_search(search_input, conditions, request_id)
+
+    lexical_terms = search_input.lexical_terms if search_input.lexical_terms else _fallback_lexical_terms(search_input.description_query)
+    log("info", "search.started", requestId=request_id, descriptionQuery=search_input.description_query, conditions=conditions)
 
     candidates_response = await _post("/internal/tools/search-candidates", {"lexicalTerms": lexical_terms, "conditions": conditions})
     lexical_ids = [c["campsiteId"] for c in candidates_response["candidates"]]
-    log("info", "search.lexical_completed", requestId=request_id, terms=lexical_terms, campsiteIds=lexical_ids, count=len(lexical_ids))
+    log("info", "search.lexical_completed", requestId=request_id, terms=lexical_terms, campsiteIds=lexical_ids, count=len(lexical_ids), ranks=candidates_response["candidates"])
 
-    semantic_ids, evidence_by_campsite = await _semantic_candidates(vertex, search_input.semantic_query or search_input.q)
+    semantic_ids, evidence_by_campsite, resolved_chunks, embedding_info = await _semantic_candidates(vertex, search_input.description_query, conditions)
+    search_call_record = {
+        "descriptionQuery": search_input.description_query,
+        "lexicalTerms": lexical_terms, "conditions": conditions,
+        "embeddingInfo": embedding_info,
+        "chunks": resolved_chunks, "lexicalCandidates": candidates_response["candidates"],
+    }
+    _search_calls_by_request.setdefault(request_id, []).append(search_call_record)
 
     candidate_ids = _rrf_combine(lexical_ids, semantic_ids)
     if not candidate_ids:
-        log("info", "search.no_candidates", requestId=request_id, query=search_input.q)
+        log("info", "search.no_candidates", requestId=request_id, descriptionQuery=search_input.description_query)
         return SearchCampsitesOutput(status="no_matches", applied_conditions=search_input.conditions, request_id=request_id)
 
     hydrated = await _post("/internal/tools/campsites/hydrate", {"campsiteIds": candidate_ids, "conditions": conditions})
     passing = [r for r in hydrated["results"] if r["current"] is not None and all(c["passed"] for c in r["conditionChecks"])]
     if not passing:
-        log("info", "search.no_passing_candidates", requestId=request_id, query=search_input.q, candidateCount=len(candidate_ids))
+        log("info", "search.no_passing_candidates", requestId=request_id, descriptionQuery=search_input.description_query, candidateCount=len(candidate_ids))
         return SearchCampsitesOutput(status="no_matches", applied_conditions=search_input.conditions, request_id=request_id)
 
     records = [(r["campsiteId"], r["current"]["name"], _evidence_text(evidence_by_campsite.get(r["campsiteId"], []))) for r in passing]
-    reranked = await vertex.rerank_documents(search_input.q, records)
-    scores = dict(reranked)
+    log("info", "search.evidence_prepared", requestId=request_id, records=records)
+    search_call_record["evidenceBeforeRerank"] = [{"campsiteId": cid, "name": name, "evidenceText": text} for cid, name, text in records]
+    reranked = await vertex.rerank_documents(search_input.description_query, records)
+    scores = {id_: score for id_, _name, score in reranked}
+    search_call_record["rerankResults"] = [{"campsiteId": id_, "name": name_, "rerankScore": score} for id_, name_, score in reranked]
     accepted = [r for r in passing if scores.get(r["campsiteId"], 0.0) >= RERANK_MIN_SCORE]
     if not accepted:
-        log("info", "search.below_rerank_threshold", requestId=request_id, query=search_input.q, candidateCount=len(passing))
+        log("info", "search.below_rerank_threshold", requestId=request_id, descriptionQuery=search_input.description_query, candidateCount=len(passing))
         return SearchCampsitesOutput(status="no_matches", applied_conditions=search_input.conditions, request_id=request_id)
 
     accepted.sort(key=lambda r: r["campsiteId"])
     if search_input.sort and search_input.sort.field != "relevance":
-        key_name = SORT_FIELD_TO_CURRENT_KEY[search_input.sort.field]
-        with_value = [r for r in accepted if r["current"].get(key_name) is not None]
-        without_value = [r for r in accepted if r["current"].get(key_name) is None]
-        with_value.sort(key=lambda r: r["current"][key_name], reverse=search_input.sort.direction == "desc")
-        accepted = with_value + without_value
+        accepted = _sort_by_field(accepted, search_input.sort)
     else:
         accepted.sort(key=lambda r: scores.get(r["campsiteId"], 0.0), reverse=True)
     final_ids = [r["campsiteId"] for r in accepted[: search_input.limit]]
 
     final_hydrated = await _post("/internal/tools/campsites/hydrate", {"campsiteIds": final_ids, "conditions": conditions})
-    final_by_id = {r["campsiteId"]: r for r in final_hydrated["results"]}
+    results = _build_results(final_ids, final_hydrated["results"], evidence_by_campsite, scores)
+    if not results:
+        return SearchCampsitesOutput(status="no_matches", applied_conditions=search_input.conditions, request_id=request_id)
 
+    log("info", "search.completed", requestId=request_id, descriptionQuery=search_input.description_query, resultCount=len(results))
+    return SearchCampsitesOutput(status="ok", applied_conditions=search_input.conditions, results=results, request_id=request_id)
+
+
+async def _structured_only_search(search_input: SearchCampsitesInput, conditions: list[dict], request_id: str) -> SearchCampsitesOutput:
+    log("info", "search.started", requestId=request_id, descriptionQuery="", conditions=conditions)
+
+    candidates_response = await _post("/internal/tools/search-candidates", {"conditions": conditions})
+    candidate_ids = [c["campsiteId"] for c in candidates_response["candidates"]]
+    if not candidate_ids:
+        log("info", "search.no_candidates", requestId=request_id, descriptionQuery="")
+        return SearchCampsitesOutput(status="no_matches", applied_conditions=search_input.conditions, request_id=request_id)
+
+    hydrated = await _post("/internal/tools/campsites/hydrate", {"campsiteIds": candidate_ids, "conditions": conditions})
+    passing = [r for r in hydrated["results"] if r["current"] is not None and all(c["passed"] for c in r["conditionChecks"])]
+    if not passing:
+        log("info", "search.no_passing_candidates", requestId=request_id, descriptionQuery="", candidateCount=len(candidate_ids))
+        return SearchCampsitesOutput(status="no_matches", applied_conditions=search_input.conditions, request_id=request_id)
+
+    if search_input.sort and search_input.sort.field != "relevance":
+        passing = _sort_by_field(passing, search_input.sort)
+    final_ids = [r["campsiteId"] for r in passing[: search_input.limit]]
+
+    final_hydrated = await _post("/internal/tools/campsites/hydrate", {"campsiteIds": final_ids, "conditions": conditions})
+    results = _build_results(final_ids, final_hydrated["results"], {}, {})
+    if not results:
+        return SearchCampsitesOutput(status="no_matches", applied_conditions=search_input.conditions, request_id=request_id)
+
+    log("info", "search.completed", requestId=request_id, descriptionQuery="", resultCount=len(results))
+    return SearchCampsitesOutput(status="ok", applied_conditions=search_input.conditions, results=results, request_id=request_id)
+
+
+def _sort_by_field(rows: list[dict], sort) -> list[dict]:
+    key_name = SORT_FIELD_TO_CURRENT_KEY[sort.field]
+    with_value = [r for r in rows if r["current"].get(key_name) is not None]
+    without_value = [r for r in rows if r["current"].get(key_name) is None]
+    with_value.sort(key=lambda r: r["current"][key_name], reverse=sort.direction == "desc")
+    return with_value + without_value
+
+
+def _build_results(ids: list[str], hydrated_rows: list[dict], evidence_by_campsite: dict[str, list[dict]], scores: dict[str, float]) -> list[CampsiteResult]:
+    by_id = {r["campsiteId"]: r for r in hydrated_rows}
     results = []
-    for campsite_id in final_ids:
-        row = final_by_id.get(campsite_id)
+    for campsite_id in ids:
+        row = by_id.get(campsite_id)
         if row is None or row["current"] is None or not all(c["passed"] for c in row["conditionChecks"]):
             continue
         current = row["current"]
@@ -159,12 +258,7 @@ async def hybrid_search(search_input: SearchCampsitesInput, vertex: VertexSearch
             condition_checks=[ConditionCheck(**c) for c in row["conditionChecks"]],
             rerank_score=scores.get(campsite_id, 0.0),
         ))
-
-    if not results:
-        return SearchCampsitesOutput(status="no_matches", applied_conditions=search_input.conditions, request_id=request_id)
-
-    log("info", "search.completed", requestId=request_id, query=search_input.q, resultCount=len(results))
-    return SearchCampsitesOutput(status="ok", applied_conditions=search_input.conditions, results=results, request_id=request_id)
+    return results
 
 
 def _evidence_text(chunks: list[dict]) -> str:

@@ -76,11 +76,9 @@ class SortSpec(BaseModel):
 
 
 class SearchCampsitesInput(BaseModel):
-    q: str = Field(min_length=1, max_length=1000)
-    semantic_query: str | None = None
+    description_query: str = Field(max_length=1000)
     lexical_terms: list[str] | None = Field(default=None, max_length=12)
     conditions: list[Condition] = Field(default_factory=list, max_length=20)
-    preferences: list[str] = Field(default_factory=list)
     sort: SortSpec | None = None
     limit: int = Field(default=10, ge=1, le=20)
 

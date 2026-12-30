@@ -1488,14 +1488,15 @@ export const openApiDocument = {
     },
     '/api/v1/chat': {
       post: {
-        tags: ['Chat (test utility, live GCP cost)'],
-        summary: 'Send one message to the WP23 ADK campsite agent',
-        description: 'TEMPORARY test utility to manually try the real pipeline end to end: this ' +
-          'backend forwards the message to the AI service, whose agent may call back into this ' +
-          "backend's /internal/tools/* routes (search-candidates, campsite-chunks/resolve, " +
-          'campsites/hydrate) before answering. Not gated by auth, not the real camper chat ' +
-          'feature. Each call makes real Gemini/embedding/Vector Search/Ranking API requests on ' +
-          'GCP and incurs real (small) cost.',
+        tags: ['Chat'],
+        summary: 'Send a message to the AI campsite assistant (Camper, authenticated)',
+        description: 'Real Camper chat: requires a valid Bearer token (click Authorize above). ' +
+          'Backend loads prior history for sessionId from Supabase (never trusts client-sent ' +
+          'history), forwards the conversation to the AI service, and persists both the user ' +
+          'message and the reply. Omit sessionId on the first call to start a new session; pass ' +
+          'the sessionId returned here on later calls to keep context. Each call makes real ' +
+          'Gemini/embedding/Vector Search/Ranking API requests on GCP and incurs real (small) cost.',
+        security: [{ bearerAuth: [] }],
         requestBody: {
           required: true,
           content: {
@@ -1504,14 +1505,8 @@ export const openApiDocument = {
                 type: 'object',
                 required: ['message'],
                 properties: {
+                  sessionId: { type: 'string', format: 'uuid', description: 'Omit to start a new session.' },
                   message: { type: 'string', example: 'Find a campsite near a waterfall, 400,000 to 600,000 VND, for 4 guests, with toilets' },
-                  history: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: { role: { type: 'string', enum: ['user', 'assistant'] }, content: { type: 'string' } },
-                    },
-                  },
                 },
               },
             },
@@ -1528,11 +1523,14 @@ export const openApiDocument = {
                     reply: { type: 'string' },
                     filters: { type: 'object' },
                     campsite_ids: { type: 'array', items: { type: 'string' } },
+                    sessionId: { type: 'string', format: 'uuid' },
                   },
                 },
               },
             },
           },
+          '401': { description: 'Missing or invalid Bearer token', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
+          '404': { description: 'sessionId does not exist or belongs to another camper', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
           '503': { description: 'AI_SERVICE_URL/AI_SERVICE_TOKEN not configured, or the AI service is unavailable', content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } } },
         },
       },

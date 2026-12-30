@@ -107,6 +107,17 @@ describe('POST /internal/tools/search-candidates', () => {
     expect(params).toEqual(["'; drop table campsites; --", 'waterfall'])
   })
 
+  test('lexical match is description-only, name is not part of the tsvector', async () => {
+    query.mockResolvedValueOnce({ rows: [] })
+    await request(app)
+      .post(url())
+      .set('Authorization', `Bearer ${TOKEN}`)
+      .send({ lexicalTerms: ['waterfall'] })
+    const [sql] = query.mock.calls[0]
+    expect(sql).toContain(`to_tsvector('simple', coalesce(description,''))`)
+    expect(sql).not.toContain('coalesce(name')
+  })
+
   test('returns campsiteId + lexicalRank from rows', async () => {
     query.mockResolvedValueOnce({ rows: [{ id: 'c1', lexical_rank: '0.5' }, { id: 'c2', lexical_rank: null }] })
     const res = await request(app).post(url()).set('Authorization', `Bearer ${TOKEN}`).send({ lexicalTerms: ['waterfall'] })

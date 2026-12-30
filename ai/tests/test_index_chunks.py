@@ -1,5 +1,3 @@
-"""Tests for the WP22 chunk-indexing endpoints: POST/DELETE /internal/index/campsite-chunks."""
-
 from unittest.mock import AsyncMock
 
 import pytest
@@ -33,6 +31,7 @@ def fake_service(*, embed_result=([0.1] * 768, 12, False), embed_batch_results=N
     else:
         service.embed_texts_with_meta.return_value = embed_batch_results if embed_batch_results is not None else [embed_result]
     service.upsert_vector_only.return_value = None
+    service.upsert_metadata.return_value = None
     service.delete_vector.return_value = None
     service.check_vector_exists.return_value = False
     return service
@@ -199,3 +198,53 @@ def test_delete_503_on_failure(monkeypatch):
         res = client.delete(f"/internal/index/campsite-chunks/{CHUNK_ID}", headers={"Authorization": "Bearer secret"})
     assert res.status_code == 503
     assert "boom" not in res.text
+
+
+def metadata_body(chunk_ids, metadata=None):
+    return {"campsite_id": CAMPSITE_ID, "chunk_ids": chunk_ids, "metadata": metadata or {"province": "Lam Dong"}}
+
+
+def test_metadata_requires_auth(monkeypatch):
+    monkeypatch.setenv("AI_SERVICE_TOKEN", "secret")
+    with TestClient(main.app) as client:
+        res = client.post("/internal/index/campsite-metadata", json=metadata_body([CHUNK_ID]), headers={"Authorization": "Bearer wrong"})
+    assert res.status_code == 401
+
+
+def test_metadata_writes_data_for_every_chunk_id_without_embedding(monkeypatch):
+    monkeypatch.setenv("AI_SERVICE_TOKEN", "secret")
+    other_id = "33333333-3333-3333-3333-333333333333"
+    service = fake_service()
+    monkeypatch.setattr(main, "get_vertex_search", AsyncMock(return_value=service))
+    with TestClient(main.app) as client:
+        res = client.post("/internal/index/campsite-metadata", json=metadata_body([CHUNK_ID, other_id]), headers={"Authorization": "Bearer secret"})
+    assert res.status_code == 200
+    assert res.json() == {"results": [{"id": CHUNK_ID, "indexed": True}, {"id": other_id, "indexed": True}]}
+    service.embed_texts_with_meta.assert_not_awaited()
+    assert service.upsert_metadata.await_args_list == [
+        ((CHUNK_ID, {"province": "Lam Dong"}),), ((other_id, {"province": "Lam Dong"}),),
+    ]
+
+
+def test_metadata_one_failed_write_does_not_fail_the_batch(monkeypatch):
+    monkeypatch.setenv("AI_SERVICE_TOKEN", "secret")
+    other_id = "33333333-3333-3333-3333-333333333333"
+    service = fake_service()
+    service.upsert_metadata.side_effect = [RuntimeError("boom"), None]
+    monkeypatch.setattr(main, "get_vertex_search", AsyncMock(return_value=service))
+    with TestClient(main.app) as client:
+        res = client.post("/internal/index/campsite-metadata", json=metadata_body([CHUNK_ID, other_id]), headers={"Authorization": "Bearer secret"})
+    assert res.status_code == 200
+    results = {r["id"]: r for r in res.json()["results"]}
+    assert results[CHUNK_ID] == {"id": CHUNK_ID, "indexed": False, "error": "metadata_write_failed"}
+    assert results[other_id]["indexed"] is True
+    assert "boom" not in res.text
+
+
+def test_metadata_503_when_vertex_config_invalid(monkeypatch):
+    monkeypatch.setenv("AI_SERVICE_TOKEN", "secret")
+    monkeypatch.setattr(main, "get_vertex_search", AsyncMock(side_effect=ValueError("Missing Vertex search configuration.")))
+    with TestClient(main.app) as client:
+        res = client.post("/internal/index/campsite-metadata", json=metadata_body([CHUNK_ID]), headers={"Authorization": "Bearer secret"})
+    assert res.status_code == 503
+    assert "Vertex search configuration" not in res.text

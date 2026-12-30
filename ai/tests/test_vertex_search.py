@@ -1,6 +1,3 @@
-"""Unit tests for the Vertex AI SDK adapter: WP22 embedding/vector writes and WP23 chunk
-search + reranking."""
-
 import asyncio
 import logging
 from types import SimpleNamespace
@@ -37,7 +34,7 @@ def prediction_response(vector, token_count=12, truncated=False):
 
 
 def service(*, vector=None, token_count=12, truncated=False, search=None, rank=None):
-    vector = vector if vector is not None else [0.25] * 768
+    vector = vector if vector is not None else [0.25] * 3072
     prediction = SimpleNamespace(predict=AsyncMock(return_value=prediction_response(vector, token_count, truncated)))
     objects = SimpleNamespace(
         update_data_object=AsyncMock(),
@@ -55,7 +52,7 @@ def service(*, vector=None, token_count=12, truncated=False, search=None, rank=N
 def test_embed_returns_vector_and_statistics_from_api():
     search = service(token_count=42, truncated=True)
     vector, token_count, truncated = asyncio.run(search.embed_text_with_meta("Pine Hill overview"))
-    assert len(vector) == 768
+    assert len(vector) == 3072
     assert token_count == 42
     assert truncated is True
 
@@ -65,7 +62,7 @@ def test_embed_uses_retrieval_document_task_and_requested_dimensions():
     asyncio.run(search.embed_text_with_meta("text"))
     request = search.prediction.predict.call_args.kwargs["request"]
     assert request.instances[0]["task_type"] == "RETRIEVAL_DOCUMENT"
-    assert request.parameters["outputDimensionality"] == 768
+    assert request.parameters["outputDimensionality"] == 3072
 
 
 def test_embed_auto_truncate_flag_is_forwarded():
@@ -91,7 +88,7 @@ def test_embed_rejects_non_finite_values():
 def test_embed_missing_statistics_are_null_not_estimated():
     search = service()
     search.prediction.predict = AsyncMock(return_value=aiplatform_v1.PredictResponse.wrap(ParseDict({
-        "predictions": [{"embeddings": {"values": [0.1] * 768}}],
+        "predictions": [{"embeddings": {"values": [0.1] * 3072}}],
     }, aiplatform_v1.PredictResponse.pb()())))
     _, token_count, truncated = asyncio.run(search.embed_text_with_meta("text"))
     assert token_count is None
@@ -145,8 +142,8 @@ class FakePager:
 
 def test_embed_query_uses_retrieval_query_task_and_auto_truncate_true():
     search = service()
-    vector = asyncio.run(search.embed_query("waterfall camping"))
-    assert len(vector) == 768
+    vector, _info = asyncio.run(search.embed_query("waterfall camping"))
+    assert len(vector) == 3072
     request = search.prediction.predict.call_args.kwargs["request"]
     assert request.instances[0]["task_type"] == "RETRIEVAL_QUERY"
     assert request.parameters["autoTruncate"] is True
@@ -183,8 +180,8 @@ def test_rerank_documents_returns_id_and_score_sorted_by_the_api():
     ])))
     search = service(rank=rank_client)
     found = asyncio.run(search.rerank_documents("waterfall", [("c1", "Site A", "near a waterfall"), ("c2", "Site B", "lakeside")]))
-    assert [id_ for id_, _ in found] == ["c1", "c2"]
-    assert [score for _, score in found] == pytest.approx([0.9, 0.5])
+    assert [id_ for id_, _title, _score in found] == ["c1", "c2"]
+    assert [score for _id, _title, score in found] == pytest.approx([0.9, 0.5])
     request = search.rank.rank.call_args.kwargs["request"]
     assert request.query == "waterfall"
     assert request.ranking_config == "projects/project/locations/global/rankingConfigs/default_ranking_config"

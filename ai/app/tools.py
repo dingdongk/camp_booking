@@ -94,41 +94,206 @@ async def _get_response(path, expected_type, params, outcome):
 
 
 async def search_campsites(
-    q: str,
-    semantic_query: str | None = None,
+    description_query: str,
     conditions: list[dict] | None = None,
-    preferences: list[str] | None = None,
     sort: dict | None = None,
     limit: int = 10,
 ) -> dict[str, Any]:
-    """Find listed campsites matching the traveler's request: full-text + semantic chunk
-    search, grouped per campsite, filtered against live PostgreSQL facts, then reranked.
+    """Search listed campsites using hybrid retrieval, structured filtering,
+    and relevance ranking.
 
     Args:
-        q: The traveler's full request, in English, used for reranking and intent
-            checking; never drop or rewrite the user's actual requirements here.
-        semantic_query: Optional short English phrase capturing what to search for
-            semantically (e.g. "camping near a waterfall"); omit to reuse q.
-        conditions: Optional list of hard filters, each a dict with "field", "op",
-            and one of "value" (eq/lt/lte/gt/gte), "min"/"max" (between), or
-            "values" (in/contains_all/contains_any/contains_none). Allowed fields:
-            base_price_vnd, max_capacity, area_ha, province, district, category,
-            facilities, accessibility, is_verified, avg_rating, review_count. Only
-            include a condition when the user stated or clearly implied it; all
-            conditions are combined with AND.
-        preferences: Optional list of soft preferences (not hard requirements) used
-            to help ranking and explanation, e.g. ["near a waterfall"].
-        sort: Optional dict with "field" (relevance, base_price_vnd, max_capacity,
-            avg_rating, or review_count) and "direction" (asc or desc); omit for
-            relevance order.
-        limit: Maximum number of results to return, 1 to 20.
+        description_query: English text describing the desired scenery,
+            atmosphere, activities, experiences, and other descriptive
+            characteristics. Preserve meaningful context and negations.
+            Used for lexical retrieval, semantic retrieval, and
+            relevance ranking.
+
+            Exclude requirements handled by structured conditions or
+            sort; do not repeat price, location, category, facility,
+            accessibility, or verification requirements here.
+
+            May be an empty string, but only when every aspect of the
+            traveler's request is already fully represented by
+            conditions and sort, with no remaining descriptive,
+            experiential, or qualitative intent. If any such intent
+            exists, it must be included here rather than left out.
+
+        conditions: Hard requirements combined with AND. Each condition
+            contains "field", "op", and the corresponding value argument.
+
+            Supported fields and operators:
+
+            - base_price_vnd: Base price in VND.
+            - max_capacity: Maximum guest capacity.
+            - area_ha: Campsite area in hectares.
+            - avg_rating: Average review rating.
+            - review_count: Number of reviews.
+              These numeric fields support eq, lt, lte, gt, gte, between.
+
+            - province: Administrative province/city name. Each value
+              in the list below is a single literal string — when it
+              includes a parenthetical part, that parenthetical is part
+              of the literal value itself and must be included exactly
+              as shown. Never use only the text before the parentheses.
+
+              Allowed values:
+              "Tuyen Quang (Tuyen Quang, Ha Giang)"
+              "Lao Cai (Lao Cai, Yen Bai)"
+              "Thai Nguyen (Thai Nguyen, Bac Kan)"
+              "Phu Tho (Phu Tho, Vinh Phuc, Hoa Binh)"
+              "Bac Ninh (Bac Ninh, Bac Giang)"
+              "Hung Yen (Hung Yen, Thai Binh)"
+              "Hai Phong City (Hai Phong City, Hai Duong)"
+              "Ninh Binh (Ninh Binh, Nam Dinh, Ha Nam)"
+              "Quang Tri (Quang Binh, Quang Tri)"
+              "Da Nang City (Da Nang City, Quang Nam)"
+              "Quang Ngai (Quang Ngai, Kon Tum)"
+              "Gia Lai (Gia Lai, Binh Dinh)"
+              "Khanh Hoa (Khanh Hoa, Ninh Thuan)"
+              "Lam Dong (Lam Dong, Binh Thuan, Dak Nong)"
+              "Ho Chi Minh City (Ho Chi Minh City, Binh Duong, Ba Ria Vung Tau)"
+              "Dong Nai (Dong Nai, Binh Phuoc)"
+              "Can Tho City (Can Tho City, Soc Trang, Hau Giang)"
+              "Vinh Long (Vinh Long, Ben Tre, Tra Vinh)"
+              "Dong Thap (Dong Thap, Tien Giang)"
+              "Ca Mau (Ca Mau, Bac Lieu)"
+              "An Giang (An Giang, Kien Giang)"
+              "Dak Lak (Dak Lak, Phu Yen)"
+              "Tay Ninh (Tay Ninh, Long An)"
+              "Ha Noi"
+              "Cao Bang"
+              "Lang Son"
+              "Lai Chau"
+              "Dien Bien"
+              "Son La"
+              "Quang Ninh"
+              "Thanh Hoa"
+              "Nghe An"
+              "Ha Tinh"
+              "Hue"
+
+              The text inside parentheses lists former province names
+              and other administrative units now merged into that
+              province. This rule applies even when the traveler uses
+              the exact name shown before the parentheses — the value
+              you pass as the condition is always the full string
+              shown above, parentheses included, never a shortened
+              version.
+
+              Examples:
+              - Traveler says "Ninh Binh" → the condition value is
+                "Ninh Binh (Ninh Binh, Nam Dinh, Ha Nam)", not
+                "Ninh Binh" alone.
+              - Traveler says "Binh Thuan" (a former province now
+                merged into Lam Dong) → the condition value is
+                "Lam Dong (Lam Dong, Binh Thuan, Dak Nong)", not
+                "Lam Dong" and not "Binh Thuan" alone.
+
+            - district: Administrative district or local area name.
+              Free text defined by the campsite owner.
+              Supported operators for province and district: eq, in.
+
+            - category: Campsite category.
+              Supported operators: eq, in.
+              Allowed values:
+              forest_mountain, beachfront, lakeside, glamping,
+              family_friendly.
+
+            - facilities: Available campsite amenities.
+              Allowed values:
+              Hot showers, Toilets, Electricity, Drinking water,
+              BBQ area, Tent rental, Wi-Fi, Parking, Campfire area,
+              On-site shop, Lifeguard on duty.
+
+            - accessibility: Campsite accessibility features.
+              Allowed values:
+              Vehicle access to pitch, Step-free washrooms,
+              Family friendly, Wheelchair accessible path.
+
+              Supported operators for facilities and accessibility:
+              contains_all, contains_any, contains_none.
+
+            - is_verified: Campsite verification status.
+              Supported operator: eq, with a boolean value.
+
+            Operator definitions:
+
+            - eq: Exactly equal to "value".
+            - lt: Strictly less than "value".
+            - lte: Less than or equal to "value".
+            - gt: Strictly greater than "value".
+            - gte: Greater than or equal to "value".
+            - between: Within "min" and "max", inclusive of both bounds.
+            - in: Equal to any element in "values".
+            - contains_all: Contains every element in "values".
+            - contains_any: Contains at least one element in "values".
+            - contains_none: Contains none of the elements in "values".
+
+            Value arguments:
+
+            - "value": A single number, string, or boolean, depending
+              on the field.
+            - "min", "max": Numeric lower and upper bounds for between.
+            - "values": A list of strings for in, contains_all,
+              contains_any, and contains_none.
+
+            Semantic interpretation and canonical values:
+
+            For category, facilities, and accessibility, interpret the
+            traveler's natural language and map synonyms, paraphrases,
+            equivalent expressions, and clearly implied requirements
+            to the appropriate supported canonical values.
+
+            Do not rely solely on literal keyword matching. The traveler
+            does not need to know or use exact database terminology.
+
+            Distinguish mandatory requirements from soft preferences.
+            Do not infer additional hard requirements that are not
+            reasonably supported by the traveler's intent.
+
+            Preserve the logical meaning of conjunctions, alternatives,
+            exclusions, and numerical boundaries when selecting operators.
+
+            Use exact canonical database values in string conditions,
+            preserving spelling and capitalization without Vietnamese
+            diacritics. Never invent unsupported fields or values.
+
+            Encode structured hard requirements as conditions rather
+            than relying on semantic retrieval to enforce them.
+
+        sort: Optional sorting specification containing "field" and
+            "direction".
+
+            Supported fields:
+            relevance, base_price_vnd, max_capacity, avg_rating,
+            review_count.
+
+            Direction:
+            - asc: Ascending order, from lowest to highest.
+            - desc: Descending order, from highest to lowest.
+
+            If omitted, results are ordered by relevance.
+
+        limit: Maximum number of results to return, from 1 to 20.
+            Defaults to 10.
 
     Returns:
-        A dict with: status ("ok", "no_matches", or "unavailable"),
-        applied_conditions (the conditions actually enforced), results (list of
-        campsite_id, name, current facts, matched_evidence chunks, condition_checks,
-        and rerank_score), unresolved_requirements, and request_id. On dependency
-        failure the dict still has this shape with status "unavailable".
+        A dictionary containing search status, applied_conditions,
+        results, unresolved_requirements, and request_id.
+
+        Each result contains the campsite ID, name, current facts,
+        matched description evidence, condition checks, and rerank score.
+
+        Status values:
+            ok: Matching campsites were returned.
+            no_matches: No matching campsites were returned.
+            unavailable: The search could not be completed.
+
+        Invalid arguments may return an error message instead of
+        the standard result structure.
+
+        Search results do not establish date-specific availability.
     """
     from app.search import hybrid_search
     from app.search_schemas import SearchCampsitesInput
@@ -136,8 +301,8 @@ async def search_campsites(
 
     try:
         search_input = SearchCampsitesInput(
-            q=q, semantic_query=semantic_query, conditions=conditions or [],
-            preferences=preferences or [], sort=sort, limit=limit,
+            description_query=description_query, conditions=conditions or [],
+            sort=sort, limit=limit,
         )
     except ValueError as error:
         return {"status": "unavailable", "error": f"Invalid search arguments: {error}"}
@@ -169,11 +334,15 @@ async def get_campsite(campsite_id: str) -> dict[str, Any]:
         campsite_id: Campsite UUID returned by search_campsites.
 
     Returns:
-        One campsite object with the same camelCase fields as search_campsites,
-        including location, basePriceVnd, maxCapacity, services, verification,
-        review averages, facilities, accessibility, and coverPhotoPath. This does
-        not include date-specific availability. On failure, returns a dict with
-        error and, for HTTP failures, status_code (404 for missing/unlisted sites).
+        One campsite object with camelCase fields: id, name, province, district,
+        address, latitude, longitude, category, description, areaHa, basePriceVnd,
+        maxCapacity, services, isActive, ownerBusinessName, verificationStatus,
+        isVerified, reviewCount, avgRating, avgCleanliness, avgInfrastructure,
+        facilities, accessibility, coverPhotoPath. These field names and casing
+        are different from search_campsites' results - do not assume they match.
+        This does not include date-specific availability. On failure, returns a
+        dict with error and, for HTTP failures, status_code (404 for missing/
+        unlisted sites).
     """
     return await _get(f"/internal/tools/campsites/{quote(campsite_id, safe='')}", dict)
 

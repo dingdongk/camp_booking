@@ -35,7 +35,6 @@ def tool_env(monkeypatch):
 
 
 def run_with_backend(monkeypatch, handler, call):
-    """Exercise the real lazy client configuration against an in-memory backend."""
     real_client = httpx.AsyncClient
 
     def make_client(**kwargs):
@@ -60,7 +59,7 @@ def test_search_campsites_validates_then_delegates_to_hybrid_search(monkeypatch)
     captured = {}
 
     async def fake_hybrid_search(search_input, vertex):
-        captured["q"] = search_input.q
+        captured["description_query"] = search_input.description_query
         captured["conditions"] = search_input.conditions
         return SearchCampsitesOutput(status="ok", request_id="req-1")
 
@@ -71,12 +70,12 @@ def test_search_campsites_validates_then_delegates_to_hybrid_search(monkeypatch)
     monkeypatch.setattr("app.vertex_search.get_vertex_search", fake_get_vertex_search)
 
     result = asyncio.run(tools.search_campsites(
-        q="camping near a waterfall",
+        description_query="camping near a waterfall",
         conditions=[{"field": "base_price_vnd", "op": "between", "min": 400000, "max": 600000}],
     ))
     assert result["status"] == "ok"
     assert result["request_id"] == "req-1"
-    assert captured["q"] == "camping near a waterfall"
+    assert captured["description_query"] == "camping near a waterfall"
     assert captured["conditions"][0].field == "base_price_vnd"
 
 
@@ -88,7 +87,7 @@ def test_search_campsites_rejects_invalid_conditions_without_calling_hybrid_sear
         called = True
 
     monkeypatch.setattr("app.search.hybrid_search", fake_hybrid_search)
-    result = asyncio.run(tools.search_campsites(q="x", conditions=[{"field": "owner_id", "op": "eq", "value": "1"}]))
+    result = asyncio.run(tools.search_campsites(description_query="x", conditions=[{"field": "owner_id", "op": "eq", "value": "1"}]))
     assert result["status"] == "unavailable"
     assert called is False
 
@@ -98,7 +97,7 @@ def test_search_campsites_dependency_failure_is_a_safe_unavailable_result(monkey
         raise RuntimeError("Vertex is down")
 
     monkeypatch.setattr("app.vertex_search.get_vertex_search", failing_get_vertex_search)
-    result = asyncio.run(tools.search_campsites(q="camping"))
+    result = asyncio.run(tools.search_campsites(description_query="camping"))
     assert result["status"] == "unavailable"
     assert result["results"] == []
 
@@ -285,7 +284,7 @@ def test_search_campsites_tool_executes_through_adk(monkeypatch):
             session_service=session_service, session=session, invocation_id="tool-test",
         ))
         registered_tool = next(tool for tool in tools.BACKEND_TOOLS if tool.name == "search_campsites")
-        return await registered_tool.run_async(args={"q": "camping near a waterfall"}, tool_context=context)
+        return await registered_tool.run_async(args={"description_query": "camping near a waterfall"}, tool_context=context)
 
     result = asyncio.run(call())
     assert result["status"] == "ok"

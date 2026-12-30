@@ -8,7 +8,7 @@ process.env.SEARCH_CHUNK_MAX_CHARS = '1200'
 const { query } = vi.hoisted(() => ({ query: vi.fn() }))
 vi.mock('../src/db/pool.js', () => ({ pool: { query } }))
 
-const { syncCampsiteChunks } = await import('../src/modules/search-index/service.js')
+const { syncCampsiteChunks, syncCampsiteMetadata } = await import('../src/modules/search-index/service.js')
 
 const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex')
 const context = (name: string, category: string) => `${name} (${category})`
@@ -52,6 +52,9 @@ function setup(options: {
     if (sql.includes('from nearby_places where campsite_id')) return Promise.resolve({ rows: nearbyPlaces })
     if (sql.includes('select id, section_key, chunk_index, embedding_input_hash, indexed_hash')) {
       return Promise.resolve({ rows: table.map((r) => ({ id: r.id, section_key: r.section_key, chunk_index: r.chunk_index, embedding_input_hash: r.embedding_input_hash, indexed_hash: r.indexed_hash })) })
+    }
+    if (sql.includes('select id from campsite_search_chunks where campsite_id')) {
+      return Promise.resolve({ rows: table.map((r) => ({ id: r.id })) })
     }
     if (sql.includes('insert into campsite_search_chunks')) {
       const [, sectionKey, chunkIndex, segmentType, content, embeddingText, hash] = params as [string, string, number, string | null, string, string, string]
@@ -123,7 +126,7 @@ describe('syncCampsiteChunks', () => {
     expect(fetchMock).not.toHaveBeenCalledWith('http://ai.test/internal/index/campsite-chunks', expect.anything())
   })
 
-  test('new listed campsite builds chunks from facilities/pricing/capacity and sends them to AI', async () => {
+  test('new listed campsite builds a description chunk and sends it to AI', async () => {
     setup({ source: { facilities: ['Toilets'], base_price_vnd: 500000, max_capacity: 20 } })
     syncCampsiteChunks('campsite-1')
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('http://ai.test/internal/index/campsite-chunks', expect.anything()))
@@ -131,12 +134,10 @@ describe('syncCampsiteChunks', () => {
     const [, init] = fetchMock.mock.calls.find(([u]) => u === 'http://ai.test/internal/index/campsite-chunks')!
     const payload = JSON.parse(init.body)
     const sections = payload.chunks.map((c: { section_key: string }) => c.section_key)
-    expect(sections).toEqual(expect.arrayContaining(['overview', 'description', 'location', 'facilities', 'pricing', 'capacity', 'verification']))
-    expect(sections).not.toContain('accessibility')
-    expect(sections).not.toContain('reviews')
-    const pricing = payload.chunks.find((c: { section_key: string }) => c.section_key === 'pricing')
-    expect(pricing.content).toBe('Base price: 500000 VND per night')
-    expect(pricing.embedding_text).toBe(`${context('Pine Hill', 'forest_mountain')}: Base price: 500000 VND per night`)
+    expect(sections).toEqual(['description'])
+    const description = payload.chunks[0]
+    expect(description.content).toBe(DEFAULT_SOURCE.description)
+    expect(description.embedding_text).toBe(DEFAULT_SOURCE.description)
   })
 
   test('an unchanged chunk (same hash, already indexed) is not resent to AI', async () => {
@@ -184,5 +185,85 @@ describe('syncCampsiteChunks', () => {
     const markedIds = markCalls.map(([, params]) => (params as unknown[])[0])
     expect(markedIds).toContain(okId)
     expect(markedIds).not.toContain(badId)
+  })
+})
+
+describe('metadata sync', () => {
+  test('syncCampsiteChunks also pushes metadata for the campsite\'s current chunk ids', async () => {
+    setup({ source: {} })
+    syncCampsiteChunks('campsite-1')
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('http://ai.test/internal/index/campsite-metadata', expect.anything()))
+
+    const [, init] = fetchMock.mock.calls.find(([u]) => u === 'http://ai.test/internal/index/campsite-metadata')!
+    const payload = JSON.parse(init.body)
+    expect(payload.campsite_id).toBe('campsite-1')
+    expect(payload.chunk_ids).toEqual([table[0].id])
+    expect(payload.metadata).toEqual({
+      campsite_id: 'campsite-1', province: 'Lam Dong', category: 'forest_mountain',
+      base_price_vnd: 650000, max_capacity: 10, review_count: 0, is_verified: false,
+      facilities: [], accessibility: [],
+    })
+  })
+
+  test('district/area_ha/avg_rating are included (and numeric) when not null', async () => {
+    setup({ source: { district: 'Lac Duong', area_ha: '12.50', avg_rating: '4.5' } })
+    syncCampsiteChunks('campsite-1')
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('http://ai.test/internal/index/campsite-metadata', expect.anything()))
+
+    const [, init] = fetchMock.mock.calls.find(([u]) => u === 'http://ai.test/internal/index/campsite-metadata')!
+    const payload = JSON.parse(init.body)
+    expect(payload.metadata.district).toBe('Lac Duong')
+    expect(payload.metadata.area_ha).toBe(12.5)
+    expect(payload.metadata.avg_rating).toBe(4.5)
+  })
+
+  test('a draft campsite with no remaining chunks does not call the metadata endpoint', async () => {
+    setup({
+      source: { listing_status: 'draft' },
+      existingRows: [{ id: 'chunk-1', section_key: 'description', chunk_index: 0, segment_type: null, content: 'x', embedding_text: 'x', embedding_input_hash: sha256('x'), indexed_hash: sha256('x') }],
+    })
+    syncCampsiteChunks('campsite-1')
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    await new Promise((r) => setTimeout(r, 10))
+    expect(fetchMock).not.toHaveBeenCalledWith('http://ai.test/internal/index/campsite-metadata', expect.anything())
+  })
+
+  test('syncCampsiteMetadata pushes metadata without reconciling chunks or calling embed', async () => {
+    const description = 'A quiet forest camp.'
+    setup({
+      source: {},
+      existingRows: [{ id: 'chunk-1', section_key: 'description', chunk_index: 0, segment_type: null, content: description, embedding_text: description, embedding_input_hash: sha256(description), indexed_hash: sha256(description) }],
+    })
+    syncCampsiteMetadata('campsite-1')
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('http://ai.test/internal/index/campsite-metadata', expect.anything()))
+
+    expect(fetchMock).not.toHaveBeenCalledWith('http://ai.test/internal/index/campsite-chunks', expect.anything())
+    const [, init] = fetchMock.mock.calls.find(([u]) => u === 'http://ai.test/internal/index/campsite-metadata')!
+    const payload = JSON.parse(init.body)
+    expect(payload.chunk_ids).toEqual(['chunk-1'])
+  })
+
+  test('syncCampsiteMetadata does nothing when AI_SERVICE_URL/TOKEN are not configured', async () => {
+    const prevUrl = process.env.AI_SERVICE_URL
+    process.env.AI_SERVICE_URL = ''
+    vi.resetModules()
+    const { syncCampsiteMetadata: sync } = await import('../src/modules/search-index/service.js')
+    setup()
+    sync('campsite-1')
+    await new Promise((r) => setTimeout(r, 10))
+    expect(query).not.toHaveBeenCalled()
+    expect(fetchMock).not.toHaveBeenCalled()
+    process.env.AI_SERVICE_URL = prevUrl
+    vi.resetModules()
+  })
+
+  test('syncCampsiteMetadata logs a warning and does not throw when the ai call fails', async () => {
+    setup({
+      source: {},
+      existingRows: [{ id: 'chunk-1', section_key: 'description', chunk_index: 0, segment_type: null, content: 'x', embedding_text: 'x', embedding_input_hash: sha256('x'), indexed_hash: sha256('x') }],
+      aiIndexOk: false,
+    })
+    expect(() => syncCampsiteMetadata('campsite-1')).not.toThrow()
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('http://ai.test/internal/index/campsite-metadata', expect.anything()))
   })
 })

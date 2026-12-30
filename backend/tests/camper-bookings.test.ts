@@ -4,6 +4,7 @@ import { afterAll, describe, expect, test } from 'vitest'
 import { app } from '../src/app.js'
 import { env } from '../src/config/env.js'
 import { pool } from '../src/db/pool.js'
+import { deleteTestUsersByEmail } from './testCleanup.js'
 
 const dbUp = env.DATABASE_URL
   ? await pool.query('select 1').then(() => true, () => false)
@@ -29,6 +30,19 @@ let checkIn = ''
 let checkOut = ''
 let closedCheckIn = ''
 let closedCheckOut = ''
+
+afterAll(async () => {
+  if (ready) {
+    if (campsiteId) {
+      await pool.query('delete from bookings where campsite_id = $1', [campsiteId])
+      await pool.query('delete from campsites where id = $1', [campsiteId])
+    }
+
+    await deleteTestUsersByEmail(pool, admin!, [OWNER_EMAIL, CAMPER_EMAIL])
+  }
+
+  await pool.end()
+})
 
 if (ready) {
   const ownerRegistration = await request(app)
@@ -113,23 +127,6 @@ if (ready) {
   closedCheckIn = dates.rows[0].closed_check_in
   closedCheckOut = dates.rows[0].closed_check_out
 }
-
-afterAll(async () => {
-  if (ready) {
-    if (campsiteId) {
-      await pool.query('delete from bookings where campsite_id = $1', [campsiteId])
-      await pool.query('delete from campsites where id = $1', [campsiteId])
-    }
-
-    for (const email of [OWNER_EMAIL, CAMPER_EMAIL]) {
-      const { data } = await admin!.auth.admin.listUsers()
-      const user = data.users.find((u) => u.email === email)
-      if (user) await admin!.auth.admin.deleteUser(user.id)
-    }
-  }
-
-  await pool.end()
-})
 
 describe.skipIf(!ready)('POST /api/v1/me/bookings', () => {
   test('creates a booking and reserves capacity for every night', async () => {

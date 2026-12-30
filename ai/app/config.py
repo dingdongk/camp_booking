@@ -1,5 +1,3 @@
-"""Environment configuration for the backend tool catalog, loaded on first use."""
-
 import os
 import re
 from dataclasses import dataclass
@@ -14,7 +12,6 @@ class ToolConfig:
 
 
 def get_tool_config() -> ToolConfig:
-    """Read tool credentials at call time without exposing their values in errors."""
     backend_url = os.getenv("BACKEND_URL", "").strip()
     api_token = os.getenv("TOOL_API_TOKEN", "").strip()
     missing = [
@@ -48,8 +45,8 @@ class VertexConfig:
     location: str
     collection_id: str
     vector_field: str = "embedding"
-    embedding_model: str = "text-embedding-005"
-    dimensions: int = 768
+    embedding_model: str = "gemini-embedding-001"
+    dimensions: int = 3072
 
     @property
     def collection(self) -> str:
@@ -57,7 +54,6 @@ class VertexConfig:
 
 
 def get_vertex_config() -> VertexConfig:
-    """Load collection settings only when a chunk is actually about to be indexed."""
     names = ("GOOGLE_CLOUD_PROJECT", "GOOGLE_CLOUD_LOCATION", "AGENT_RETRIEVAL_COLLECTION_ID")
     values = [os.getenv(name, "").strip() for name in names]
     missing = [name for name, value in zip(names, values) if not value]
@@ -69,7 +65,6 @@ def get_vertex_config() -> VertexConfig:
 
 
 def get_ai_service_token() -> str:
-    """Shared backend-to-AI secret; an empty value leaves indexing inaccessible."""
     return os.getenv("AI_SERVICE_TOKEN", "")
 
 
@@ -86,8 +81,6 @@ class RankingConfig:
 
 
 def get_ranking_config() -> RankingConfig:
-    """Vertex AI Ranking API config; location defaults to 'global' and may differ from the
-    embedding/collection location (WP23: region is configured per-service, not shared blindly)."""
     project = os.getenv("GOOGLE_CLOUD_PROJECT", "").strip()
     if not project:
         raise ValueError("Missing Vertex search configuration: GOOGLE_CLOUD_PROJECT.")
@@ -105,8 +98,6 @@ class GeminiConfig:
 
 
 def get_gemini_config() -> GeminiConfig:
-    """ADK agent model config. GEMINI_MODEL has no default - WP23 requires it be chosen and
-    verified at implementation time, not assumed from whatever env happens to exist."""
     model = os.getenv("GEMINI_MODEL", "").strip()
     if not model:
         raise ValueError("Missing Gemini configuration: GEMINI_MODEL.")

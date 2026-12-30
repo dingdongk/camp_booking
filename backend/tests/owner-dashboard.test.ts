@@ -5,6 +5,7 @@ import { app } from '../src/app.js'
 import { env } from '../src/config/env.js'
 import { pool } from '../src/db/pool.js'
 import { release, reserve } from '../src/modules/bookings/capacity.js'
+import { deleteTestUsersByEmail } from './testCleanup.js'
 
 const dbUp = env.DATABASE_URL ? await pool.query('select 1').then(() => true, () => false) : false
 const authUp = Boolean(env.SUPABASE_URL && env.SUPABASE_SECRET_KEY)
@@ -75,6 +76,18 @@ async function releaseCompleted(checkInOffset: number, checkOutOffset: number, g
   await release(pool, campsiteId, checkIn, checkOut, guests)
 }
 
+afterAll(async () => {
+  if (ready && campsiteId) {
+    await pool.query('delete from bookings where campsite_id = $1', [campsiteId])
+    await pool.query('delete from campsites where id = $1', [campsiteId])
+  }
+  if (ready) {
+    const admin = createClient(env.SUPABASE_URL!, env.SUPABASE_SECRET_KEY!)
+    await deleteTestUsersByEmail(pool, admin, [EMAIL_OWNER_A, EMAIL_OWNER_B, EMAIL_CAMPER])
+  }
+  await pool.end()
+})
+
 if (ready) {
   await request(app).post('/api/v1/auth/register').send({ email: EMAIL_OWNER_A, password: PASSWORD, fullName: 'Dash Owner A', role: 'owner' })
   await request(app).post('/api/v1/auth/register').send({ email: EMAIL_OWNER_B, password: PASSWORD, fullName: 'Dash Owner B', role: 'owner' })
@@ -109,22 +122,6 @@ if (ready) {
   await createBooking(-15, -14, 1, 'completed', { decided: true, arrived: true, checkedIn: true, checkedOut: true })
   await releaseCompleted(-15, -14, 1)
 }
-
-afterAll(async () => {
-  if (ready && campsiteId) {
-    await pool.query('delete from bookings where campsite_id = $1', [campsiteId])
-    await pool.query('delete from campsites where id = $1', [campsiteId])
-  }
-  if (ready) {
-    const admin = createClient(env.SUPABASE_URL!, env.SUPABASE_SECRET_KEY!)
-    const { data } = await admin.auth.admin.listUsers()
-    for (const email of [EMAIL_OWNER_A, EMAIL_OWNER_B, EMAIL_CAMPER]) {
-      const found = data.users.find((u) => u.email === email)
-      if (found) await admin.auth.admin.deleteUser(found.id)
-    }
-  }
-  await pool.end()
-})
 
 describe.skipIf(!ready)('GET /api/v1/owner/dashboard', () => {
   test('a camper cannot reach the owner dashboard -> 403', async () => {

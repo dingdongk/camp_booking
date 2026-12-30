@@ -8,7 +8,7 @@ import { adminUsersRouter } from './modules/admin/users.routes.js'
 import { adminVerificationRouter } from './modules/admin/verification.routes.js'
 import { authRouter } from './modules/auth/routes.js'
 import { bookingsRouter } from './modules/bookings/routes.js'
-import { chatRouter } from './modules/chat/routes.js'
+import { chatRouter, guestChatRouter } from './modules/chat/routes.js'
 import { ownerBookingsRouter, ownerCheckinRouter } from './modules/owner/bookings.routes.js'
 import { campsitesRouter } from './modules/owner/campsites.routes.js'
 import { ownerDashboardRouter } from './modules/owner/dashboard.routes.js'
@@ -33,6 +33,7 @@ apiRouter.use('/admin/verification', adminVerificationRouter)
 apiRouter.use('/files', filesRouter)
 apiRouter.use('/bookings', bookingsRouter)
 apiRouter.use('/chat', chatRouter)
+apiRouter.use('/chat', guestChatRouter)
 apiRouter.use('/owner/campsites', campsitesRouter)
 apiRouter.use('/owner/campsites', ownerVerificationRouter)
 apiRouter.use('/owner/bookings', ownerBookingsRouter)

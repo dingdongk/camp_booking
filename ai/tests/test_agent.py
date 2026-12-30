@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 
 import pytest
@@ -27,10 +28,24 @@ def text_event(text: str) -> Event:
     return Event(author="model", content=types.Content(role="model", parts=[types.Part(text=text)]))
 
 
+def structured_text_event(reply: str, campsites: list[dict] | None = None) -> Event:
+    return text_event(json.dumps({"reply": reply, "campsites": campsites or []}))
+
+
 def function_call_event(name: str, call_id: str, args: dict | None = None) -> Event:
     return Event(author="model", content=types.Content(
         role="model", parts=[types.Part(function_call=types.FunctionCall(name=name, args=args or {}, id=call_id))],
     ))
+
+
+def function_response_event(name: str, call_id: str, response: dict) -> Event:
+    return Event(author="model", content=types.Content(
+        role="model", parts=[types.Part(function_response=types.FunctionResponse(name=name, id=call_id, response=response))],
+    ))
+
+
+class _FakeAgent:
+    name = "assistant"
 
 
 class FakeRunner:
@@ -38,6 +53,7 @@ class FakeRunner:
         self.events = events
         self.abort_signal = None
         self.consumed = 0
+        self.agent = _FakeAgent()
 
     def run_async(self, *, user_id, session_id, new_message, abort_signal):
         self.abort_signal = abort_signal
@@ -134,3 +150,81 @@ def test_timeout_returns_a_safe_fallback_reply_instead_of_hanging(monkeypatch):
     monkeypatch.setattr(runner_module, "_runner", HangingRunner())
     result = asyncio.run(runner_module.run_chat("user-1", [], "slow request"))
     assert "couldn't finish" in result["reply"]
+
+
+def test_campsite_ids_are_extracted_from_the_models_structured_output(monkeypatch):
+    install_fake_runner(monkeypatch, [
+        function_call_event("search_campsites", "call-1", {"q": "waterfall"}),
+        function_response_event("search_campsites", "call-1", {"results": [{"campsite_id": "a"}, {"campsite_id": "b"}]}),
+        structured_text_event("Here are 2 great options.", [
+            {"campsite_id": "a", "highlight": "Great for a."},
+            {"campsite_id": "b", "highlight": "Great for b."},
+        ]),
+    ])
+    result = asyncio.run(runner_module.run_chat("user-1", [], "near a waterfall"))
+    assert result["reply"] == "Here are 2 great options."
+    assert result["campsite_ids"] == ["a", "b"]
+    assert result["campsite_highlights"] == {"a": "Great for a.", "b": "Great for b."}
+
+
+def test_seen_ids_accumulate_across_multiple_search_calls_in_one_turn(monkeypatch):
+    install_fake_runner(monkeypatch, [
+        function_call_event("search_campsites", "call-1", {"q": "waterfall"}),
+        function_response_event("search_campsites", "call-1", {"results": [{"campsite_id": "old"}]}),
+        function_call_event("search_campsites", "call-2", {"q": "lake"}),
+        function_response_event("search_campsites", "call-2", {"results": [{"campsite_id": "new"}]}),
+        structured_text_event("Here it is.", [{"campsite_id": "old", "highlight": "Still a match."}]),
+    ])
+    result = asyncio.run(runner_module.run_chat("user-1", [], "near a lake"))
+    assert result["campsite_ids"] == ["old"]
+
+
+def test_campsite_ids_filters_out_an_id_the_model_never_saw(monkeypatch):
+    install_fake_runner(monkeypatch, [
+        function_call_event("search_campsites", "call-1", {"q": "waterfall"}),
+        function_response_event("search_campsites", "call-1", {"results": [{"campsite_id": "a"}]}),
+        structured_text_event("Here it is.", [
+            {"campsite_id": "a", "highlight": "Real match."},
+            {"campsite_id": "fabricated", "highlight": "Not real."},
+        ]),
+    ])
+    result = asyncio.run(runner_module.run_chat("user-1", [], "near a waterfall"))
+    assert result["campsite_ids"] == ["a"]
+    assert result["campsite_highlights"] == {"a": "Real match."}
+
+
+def test_campsite_ids_excludes_an_id_get_campsite_confirmed_missing(monkeypatch):
+    install_fake_runner(monkeypatch, [
+        function_call_event("search_campsites", "call-1", {"q": "waterfall"}),
+        function_response_event("search_campsites", "call-1", {"results": [{"campsite_id": "a"}]}),
+        function_call_event("get_campsite", "call-2", {"campsite_id": "a"}),
+        function_response_event("get_campsite", "call-2", {"error": "The campsite was not found or is not listed.", "status_code": 404}),
+        structured_text_event("Here it is.", [{"campsite_id": "a", "highlight": "Real match."}]),
+    ])
+    result = asyncio.run(runner_module.run_chat("user-1", [], "near a waterfall"))
+    assert result["campsite_ids"] == []
+    assert result["campsite_highlights"] == {}
+
+
+def test_campsite_ids_is_empty_when_search_campsites_was_never_called(monkeypatch):
+    install_fake_runner(monkeypatch, [text_event("What dates and how many guests?")])
+    result = asyncio.run(runner_module.run_chat("user-1", [], "I want to go camping"))
+    assert result["campsite_ids"] == []
+
+
+def test_history_turns_are_replayed_into_the_session_in_order(monkeypatch):
+    monkeypatch.setattr(runner_module, "uuid4", lambda: "fixed-session-id")
+    install_fake_runner(monkeypatch, [text_event("Got it, searching under 500k too.")])
+    history = [
+        {"role": "user", "content": "Find campsite in Ninh Binh with sunset view"},
+        {"role": "assistant", "content": "Found 3 campsites in Ninh Binh with sunset view."},
+    ]
+    asyncio.run(runner_module.run_chat("user-1", history, "under 500k too"))
+    session = asyncio.run(runner_module._session_service.get_session(
+        app_name=runner_module.APP_NAME, user_id="user-1", session_id="fixed-session-id",
+    ))
+    texts = [event.content.parts[0].text for event in session.events]
+    assert texts == [
+        "Find campsite in Ninh Binh with sunset view",
+        "Found 3 campsites in Ninh Binh with sunset view.",
+    ]

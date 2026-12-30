@@ -67,51 +67,16 @@ async function fetchSource(campsiteId: string) {
 }
 
 function buildDesiredChunks(source: NonNullable<Awaited<ReturnType<typeof fetchSource>>>): DesiredChunk[] {
-  const { site, stayOptions, nearbyPlaces } = source
+  const { site } = source
   const chunks: Omit<DesiredChunk, 'embeddingText'>[] = []
-  const context = `${site.name} (${site.category})`
   const push = (sectionKey: string, chunkIndex: number, content: string, segmentType: string | null = null) =>
     chunks.push({ sectionKey, chunkIndex, segmentType, content })
-
-  const overviewLines = [
-    `Name: ${site.name}`,
-    `Category: ${site.category}`,
-    ...(site.area_ha !== null ? [`Area: ${Number(site.area_ha)} ha`] : []),
-    ...(site.owner_business_name ? [`Hosted by: ${site.owner_business_name}`] : []),
-  ]
-  push('overview', 0, overviewLines.join('\n'))
 
   for (const [i, part] of splitText(site.description.trim(), env.SEARCH_CHUNK_MAX_CHARS).entries()) {
     push('description', i, part)
   }
 
-  const locationLines = [
-    `Province: ${site.province}`,
-    ...(site.district ? [`District: ${site.district}`] : []),
-    `Address: ${site.address}`,
-  ]
-  push('location', 0, locationLines.join('\n'))
-
-  if (site.facilities.length) push('facilities', 0, `Facilities: ${site.facilities.join(', ')}`, 'facilities')
-  if (site.accessibility.length) push('accessibility', 0, `Accessibility: ${site.accessibility.join(', ')}`, 'accessibility')
-
-  push('pricing', 0, `Base price: ${site.base_price_vnd} VND per night`)
-  push('capacity', 0, `Max capacity: ${site.max_capacity} guests per day`)
-
-  stayOptions.forEach((s, i) => {
-    push('stay_option', i, `${s.name}: ${s.price_vnd} VND${s.description ? ` — ${s.description}` : ''}`, 'stay_option')
-  })
-  nearbyPlaces.forEach((n, i) => {
-    push('nearby_place', i, `${n.name} — ${n.distance_label}`, 'nearby_place')
-  })
-
-  push('verification', 0, `Verification status: ${site.verification_status}${site.is_verified ? ' (verified)' : ''}`)
-
-  if (site.review_count > 0) {
-    push('reviews', 0, `Average rating: ${Number(site.avg_rating)}/5 from ${site.review_count} reviews`)
-  }
-
-  return chunks.map((c) => ({ ...c, embeddingText: `${context}: ${c.content}` }))
+  return chunks.map((c) => ({ ...c, embeddingText: c.content }))
 }
 
 type ExistingChunkRow = { id: string; section_key: string; chunk_index: number; embedding_input_hash: string; indexed_hash: string | null }
@@ -225,6 +190,44 @@ async function applyIndexResponse(response: Response, campsiteId: string, reques
   log('info', 'chunk_index.embed.completed', { requestId, campsiteId, sent: sentCount })
 }
 
+function buildMetadataPayload(campsiteId: string, site: SourceRow): Record<string, unknown> {
+  return {
+    campsite_id: campsiteId,
+    province: site.province,
+    district: site.district ?? undefined,
+    category: site.category,
+    base_price_vnd: site.base_price_vnd,
+    max_capacity: site.max_capacity,
+    area_ha: site.area_ha === null ? undefined : Number(site.area_ha),
+    avg_rating: site.avg_rating === null ? undefined : Number(site.avg_rating),
+    review_count: site.review_count,
+    is_verified: site.is_verified,
+    facilities: site.facilities,
+    accessibility: site.accessibility,
+  }
+}
+
+async function fetchCurrentChunkIds(campsiteId: string): Promise<string[]> {
+  const { rows } = await pool.query<{ id: string }>('select id from campsite_search_chunks where campsite_id = $1', [campsiteId])
+  return rows.map((r) => r.id)
+}
+
+async function pushMetadata(campsiteId: string, chunkIds: string[], metadata: Record<string, unknown>, requestId: string): Promise<void> {
+  if (!chunkIds.length) return
+  try {
+    const response = await callAi('/internal/index/campsite-metadata', {
+      method: 'POST',
+      requestId,
+      itemCount: chunkIds.length,
+      body: JSON.stringify({ campsite_id: campsiteId, chunk_ids: chunkIds, metadata }),
+    })
+    await response.body?.cancel()
+    if (!response.ok) log('warn', 'chunk_index.metadata.failed', { requestId, campsiteId, status: response.status })
+  } catch {
+    log('warn', 'chunk_index.metadata.failed', { requestId, campsiteId, errorCode: 'ai_service_unreachable' })
+  }
+}
+
 async function reconcileAfterTimeout(campsiteId: string, ids: string[], requestId: string): Promise<void> {
   const statusResponse = await callAi('/internal/index/campsite-chunks/status', {
     method: 'POST',
@@ -285,6 +288,10 @@ async function runSync(campsiteId: string, requestId: string): Promise<void> {
   const desired = source && source.site.listing_status === 'listed' ? buildDesiredChunks(source) : []
   const { needsIndex, removedIds } = await reconcileRows(campsiteId, desired)
   await Promise.all([indexChunks(campsiteId, needsIndex, requestId), deleteChunks(removedIds, requestId)])
+  if (source) {
+    const currentChunkIds = await fetchCurrentChunkIds(campsiteId)
+    await pushMetadata(campsiteId, currentChunkIds, buildMetadataPayload(campsiteId, source.site), requestId)
+  }
   log('info', 'chunk_index.sync.completed', { requestId, campsiteId, chunks: desired.length, reindexed: needsIndex.length, removed: removedIds.length })
 }
 
@@ -296,6 +303,25 @@ export function syncCampsiteChunks(campsiteId: string): void {
   }
   void runSync(campsiteId, requestId).catch(() => {
     log('warn', 'chunk_index.sync.failed', { requestId, campsiteId, errorCode: 'sync_error' })
+  })
+}
+
+async function runMetadataOnlySync(campsiteId: string, requestId: string): Promise<void> {
+  const source = await fetchSource(campsiteId)
+  if (!source) return
+  const currentChunkIds = await fetchCurrentChunkIds(campsiteId)
+  await pushMetadata(campsiteId, currentChunkIds, buildMetadataPayload(campsiteId, source.site), requestId)
+  log('info', 'chunk_index.metadata_sync.completed', { requestId, campsiteId, chunkCount: currentChunkIds.length })
+}
+
+export function syncCampsiteMetadata(campsiteId: string): void {
+  const requestId = randomUUID()
+  if (!env.AI_SERVICE_URL || !env.AI_SERVICE_TOKEN) {
+    log('warn', 'chunk_index.metadata_sync.skipped', { requestId, campsiteId, errorCode: 'ai_service_not_configured' })
+    return
+  }
+  void runMetadataOnlySync(campsiteId, requestId).catch(() => {
+    log('warn', 'chunk_index.metadata_sync.failed', { requestId, campsiteId, errorCode: 'sync_error' })
   })
 }
 

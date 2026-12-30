@@ -1,5 +1,3 @@
-"""Structured application logs; payloads and exception messages are excluded."""
-
 import asyncio
 import json
 import logging
