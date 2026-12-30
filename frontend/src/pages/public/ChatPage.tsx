@@ -36,7 +36,7 @@ export default function ChatPage() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 10 }}>
                       {m.campsites.map((s) => (
                         <div key={s.id} style={{ maxWidth: 340 }}>
-                          {s.highlight && <p className="mut" style={{ marginBottom: 6 }}>{s.highlight}</p>}
+                          {s.highlight && <p className="msg bot" style={{ marginBottom: 6 }}>{s.highlight}</p>}
                           <CampsiteCard site={s} variant="compact" />
                         </div>
                       ))}

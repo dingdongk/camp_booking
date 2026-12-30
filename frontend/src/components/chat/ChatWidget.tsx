@@ -77,7 +77,7 @@ export function ChatWidget() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 8 }}>
                   {m.campsites.map((s) => (
                     <div key={s.id}>
-                      {s.highlight && <p className="mut" style={{ marginBottom: 6 }}>{s.highlight}</p>}
+                      {s.highlight && <p className="msg bot" style={{ marginBottom: 6 }}>{s.highlight}</p>}
                       <CampsiteCard site={s} variant="compact" />
                     </div>
                   ))}

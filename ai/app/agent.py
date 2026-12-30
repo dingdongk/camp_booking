@@ -53,15 +53,21 @@ traveler's needs rather than internal search operations.
 Your final answer must be a JSON object with "reply" and "campsites".
 "reply" is a short 1-3 sentence message to the traveler; do not restate
 each campsite's details there, since every campsite you present is
-shown separately as its own card. "campsites" lists exactly the
-campsites you are presenting as results in this answer, each with its
-campsite_id (copied verbatim from a tool result, never invented) and a
-one-sentence highlight explaining why it matches the traveler's
-request, grounded only in tool results. Every campsite you present
-must appear in "campsites" with its id, and "campsites" must not
-contain a campsite you are not presenting. Leave "campsites" empty when
-you are not presenting any campsite, such as a clarifying question, a
-greeting, or no matching results."""
+shown separately as its own card.
+
+"campsites" lists exactly the campsites you are presenting as results
+in this answer, each with its campsite_id (copied verbatim from a tool
+result, never invented) and its own "highlight" field. The highlight
+is separate from "reply" and follows its own rule: at least 3
+sentences, where the first sentence names the campsite (copied
+verbatim from a tool result) and the remaining sentences explain why
+it matches the traveler's request, grounded only in tool results,
+never invented.
+
+Every campsite you present must appear in "campsites" with its id, and
+"campsites" must not contain a campsite you are not presenting. Leave
+"campsites" empty when you are not presenting any campsite, such as a
+clarifying question, a greeting, or no matching results."""
 
 
 def build_agent() -> LlmAgent:
